@@ -1,0 +1,21 @@
+
+> reserva360-proyecto-final@1.0.0 test:contract:consumer
+> node --test --test-reporter=spec tests/contract/consumer/
+
+✔ CT-01 + CT-04: reserva feliz — availability 200 (available) y reserve 200 HELD (172.91977ms)
+2026-12-10T22:27:38.448936Z  WARN ThreadId(01) pact_models::pact: Note: Existing pact is an older specification version (V3), and will be upgraded
+✔ CT-02: availability de habitación inexistente -> 404 ROOM_NOT_FOUND (Booking lo reenvía) (149.600578ms)
+2026-12-10T22:27:38.594305Z  WARN ThreadId(01) pact_models::pact: Note: Existing pact is an older specification version (V3), and will be upgraded
+✔ CT-06: availability con available=false -> Booking responde 409 sin llamar a reserve (145.632777ms)
+2026-12-10T22:27:38.743459Z  WARN ThreadId(01) pact_models::pact: Note: Existing pact is an older specification version (V3), and will be upgraded
+✔ CT-03: carrera — disponible al consultar, reserve -> 409 ROOM_UNAVAILABLE (Booking lo reenvía) (149.419246ms)
+2026-12-10T22:27:38.901036Z  WARN ThreadId(01) pact_models::pact: Note: Existing pact is an older specification version (V3), and will be upgraded
+✔ CT-05: reserve de habitación inexistente -> 404 con estructura de error estable (161.365758ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1041.063865

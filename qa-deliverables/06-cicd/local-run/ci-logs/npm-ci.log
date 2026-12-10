@@ -1,0 +1,12 @@
+npm WARN EBADENGINE Unsupported engine {
+npm WARN EBADENGINE   package: 'strip-json-comments@5.1.0',
+npm WARN EBADENGINE   required: { node: '>=22' },
+npm WARN EBADENGINE   current: { node: 'v20.6.0', npm: '9.8.1' }
+npm WARN EBADENGINE }
+
+added 168 packages, and audited 169 packages in 939ms
+
+42 packages are looking for funding
+  run `npm fund` for details
+
+found 0 vulnerabilities

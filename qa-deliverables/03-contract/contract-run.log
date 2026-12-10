@@ -1,0 +1,100 @@
+# 2026-12-10T17:26:06-04:00 Node v20.6.0 — npm run test:contract
+
+> reserva360-proyecto-final@1.0.0 test:contract
+> npm run test:contract:consumer && npm run test:contract:provider
+
+
+> reserva360-proyecto-final@1.0.0 test:contract:consumer
+> node --test --test-reporter=spec tests/contract/consumer/
+
+✔ CT-01 + CT-04: reserva feliz — availability 200 (available) y reserve 200 HELD (168.336863ms)
+2026-12-10T21:26:07.484612Z  WARN ThreadId(01) pact_models::pact: Note: Existing pact is an older specification version (V3), and will be upgraded
+✔ CT-02: availability de habitación inexistente -> 404 ROOM_NOT_FOUND (Booking lo reenvía) (148.625111ms)
+2026-12-10T21:26:07.636925Z  WARN ThreadId(01) pact_models::pact: Note: Existing pact is an older specification version (V3), and will be upgraded
+✔ CT-06: availability con available=false -> Booking responde 409 sin llamar a reserve (152.452046ms)
+2026-12-10T21:26:07.788859Z  WARN ThreadId(01) pact_models::pact: Note: Existing pact is an older specification version (V3), and will be upgraded
+✔ CT-03: carrera — disponible al consultar, reserve -> 409 ROOM_UNAVAILABLE (Booking lo reenvía) (152.29965ms)
+2026-12-10T21:26:07.949372Z  WARN ThreadId(01) pact_models::pact: Note: Existing pact is an older specification version (V3), and will be upgraded
+✔ CT-05: reserve de habitación inexistente -> 404 con estructura de error estable (160.376997ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1034.44709
+
+> reserva360-proyecto-final@1.0.0 test:contract:provider
+> node --test --test-reporter=spec tests/contract/provider/
+
+
+Verifying a pact between booking-api and inventory-api
+
+  CT-01 consulta de disponibilidad de una habitación disponible (0s loading, 156ms verification)
+     Given R101 existe y está disponible
+    returns a response which
+      has status code 200 (OK)
+      includes headers
+        "Content-Type" with value "application/json; charset=utf-8" (OK)
+      has a matching body (OK)
+
+  CT-02 consulta de disponibilidad de una habitación inexistente (0s loading, 156ms verification)
+     Given R999 no existe
+    returns a response which
+      has status code 404 (OK)
+      includes headers
+        "Content-Type" with value "application/json; charset=utf-8" (OK)
+      has a matching body (OK)
+
+  CT-03a consulta de disponibilidad previa a una reserva concurrente (0s loading, 148ms verification)
+     Given R102 existe y está disponible
+    returns a response which
+      has status code 200 (OK)
+      includes headers
+        "Content-Type" with value "application/json; charset=utf-8" (OK)
+      has a matching body (OK)
+
+  CT-03 reserva de una habitación ya no disponible (0s loading, 153ms verification)
+     Given R102 fue reservada por otro cliente después de la consulta de disponibilidad
+    returns a response which
+      has status code 409 (OK)
+      includes headers
+        "Content-Type" with value "application/json; charset=utf-8" (OK)
+      has a matching body (OK)
+
+  CT-04 reserva (hold) de una habitación disponible (0s loading, 151ms verification)
+     Given R101 existe y está disponible
+    returns a response which
+      has status code 200 (OK)
+      includes headers
+        "Content-Type" with value "application/json; charset=utf-8" (OK)
+      has a matching body (OK)
+
+  CT-05 reserva de una habitación inexistente (0s loading, 145ms verification)
+     Given R999 no existe
+    returns a response which
+      has status code 404 (OK)
+      includes headers
+        "Content-Type" with value "application/json; charset=utf-8" (OK)
+      has a matching body (OK)
+
+  CT-06 consulta de disponibilidad de una habitación no disponible (0s loading, 146ms verification)
+     Given R103 existe y no está disponible
+    returns a response which
+      has status code 200 (OK)
+      includes headers
+        "Content-Type" with value "application/json; charset=utf-8" (OK)
+      has a matching body (OK)
+
+
+✔ CT-01..CT-06: inventory-api (src/inventory.js real) cumple el pact de booking-api (1199.850701ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1443.718196
+EXIT=0

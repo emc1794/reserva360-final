@@ -1,0 +1,9 @@
+$ docker run --rm --user $(id -u):$(id -g) -v $PWD:/repo:ro -w /repo rhysd/actionlint:latest -no-color -verbose .github/workflows/ci.yml
+actionlint 1.7.12
+shellcheck version: 0.11.0
+verbose: Linting .github/workflows/ci.yml
+verbose: Using project at /repo
+verbose: Found 0 parse errors in 0 ms for .github/workflows/ci.yml
+verbose: Found total 0 errors in 26 ms for .github/workflows/ci.yml
+exit=0
+python yaml.safe_load: OK; jobs = ['validate', 'integration', 'contract', 'ui', 'perf-smoke', 'quality-gates', 'perf-extended']

@@ -1,0 +1,32 @@
+== N1: regresión real (src/booking.js copiado a scratch con "CONFIRMED"→"PENDING", inyectado vía INT_SRC_DIR del harness; src/ no se toca) con el paso G2 tal cual (bash -eo pipefail, | tee)
+exit=1
+ℹ tests 21
+ℹ pass 17
+ℹ fail 1
+ℹ todo 3
+Tests fallidos:
+✖ INT-01 reserva exitosa: Booking consulta y reserva en Inventory y persiste la reserva (266.415861ms)
+✖ INT-07 roomId vacío debe dar 400 VALIDATION_ERROR sin llamar a Inventory (263.659005ms) # KNOWN DEFECT D-02: observado 503 INVENTORY_SERVICE_UNAVAILABLE
+✖ INT-08 JSON malformado debe dar 400 con el modelo de error {error:{code:VALIDATION_ERROR}} (247.66835ms) # KNOWN DEFECT D-03: observado 400 con página HTML de Express
+✖ INT-09 /api/health del gateway debe reflejar la caída de Inventory (362.3361ms) # KNOWN DEFECT D-07: observado 200 status UP con Inventory detenido
+✖ failing tests:
+✖ INT-01 reserva exitosa: Booking consulta y reserva en Inventory y persiste la reserva (266.415861ms)
+✖ INT-07 roomId vacío debe dar 400 VALIDATION_ERROR sin llamar a Inventory (263.659005ms) # KNOWN DEFECT D-02: observado 503 INVENTORY_SERVICE_UNAVAILABLE
+✖ INT-08 JSON malformado debe dar 400 con el modelo de error {error:{code:VALIDATION_ERROR}} (247.66835ms) # KNOWN DEFECT D-03: observado 400 con página HTML de Express
+✖ INT-09 /api/health del gateway debe reflejar la caída de Inventory (362.3361ms) # KNOWN DEFECT D-07: observado 200 status UP con Inventory detenido
+== N1b: mismo comando SIN pipefail (lo que pasaría con el shell por defecto) 
+exit=0 (misma regresión que N1; falso verde sin pipefail: por eso defaults.run.shell: bash)
+== N2: deriva del pact (repo git temporal)
+pacts/ sin cambios
+sin cambios -> exit=0
+::error::pacts/ difiere
+ M pacts/booking-api-inventory-api.json
+pact modificado -> exit=1
+::error::pacts/ difiere
+?? pacts/extra.json
+pact nuevo sin versionar -> exit=1
+== N3: job quality-gates (jq)
+OK
+todo success -> exit=0
+::error::Quality gates no superados: integration, ui, perf-smoke
+integration failure -> exit=1

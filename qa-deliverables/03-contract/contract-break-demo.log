@@ -1,0 +1,69 @@
+# Demostración de ruptura de contrato (2026-12-10T17:25:21-04:00) — Node v20.6.0, @pact-foundation/pact 16.4.0
+# Copias mutadas en /tmp/claude-1000/s/985209103594/scratchpad/contract-break (src/ intacto). NODE_PATH=<repo>/node_modules para resolver express desde la copia.
+
+## Mutación p1
+diff src/inventory.js /tmp/claude-1000/s/985209103594/scratchpad/contract-break/p1/inventory.js
+21c21
+<   res.json({ roomId: room.id, available: room.available, checkedAt: new Date().toISOString() });
+---
+>   res.json({ roomId: room.id, isAvailable: room.available, checkedAt: new Date().toISOString() });
+
+## Mutación p2
+diff src/inventory.js /tmp/claude-1000/s/985209103594/scratchpad/contract-break/p2/inventory.js
+28c28
+<   res.status(200).json({ roomId: room.id, reserved: true, status: "HELD" });
+---
+>   res.status(200).json({ roomId: room.id, reserved: true, status: "RESERVED" });
+
+## Mutación c1
+diff src/booking.js /tmp/claude-1000/s/985209103594/scratchpad/contract-break/c1/booking.js
+28c28
+<     const reserveResponse = await fetch(`${INVENTORY_URL}/rooms/${encodeURIComponent(roomId)}/reserve`, { method: "POST" });
+---
+>     const reserveResponse = await fetch(`${INVENTORY_URL}/rooms/${encodeURIComponent(roomId)}/reserve`, { method: "PUT" });
+
+## P1: INT_SRC_DIR=/tmp/claude-1000/s/985209103594/scratchpad/contract-break/p1 npm run test:contract:provider
+    1.1) has a matching body
+           $ -> Actual map is missing the following keys: available
+    2.1) has a matching body
+           $ -> Actual map is missing the following keys: available
+    3.1) has a matching body
+           $ -> Actual map is missing the following keys: available
+There were 3 pact failures
+ℹ pass 0
+ℹ fail 1
+EXIT=1
+
+## P2: INT_SRC_DIR=/tmp/claude-1000/s/985209103594/scratchpad/contract-break/p2 npm run test:contract:provider
+    1.1) has a matching body
+           $.status -> Expected 'RESERVED' (String) to be equal to 'HELD' (String)
+There were 1 pact failures
+ℹ pass 0
+ℹ fail 1
+EXIT=1
+
+## C1: INT_SRC_DIR=/tmp/claude-1000/s/985209103594/scratchpad/contract-break/c1 CONTRACT_PACT_DIR=/tmp/claude-1000/s/985209103594/scratchpad/contract-break/pacts-c1 npm run test:contract:consumer
+	    Method: PUT
+✖ CT-01 + CT-04: reserva feliz — availability 200 (available) y reserve 200 HELD (177.963537ms)
+✔ CT-02: availability de habitación inexistente -> 404 ROOM_NOT_FOUND (Booking lo reenvía) (160.515916ms)
+✖ CT-03: carrera — disponible al consultar, reserve -> 409 ROOM_UNAVAILABLE (Booking lo reenvía) (149.760395ms)
+✖ CT-05: reserve de habitación inexistente -> 404 con estructura de error estable (158.254755ms)
+✔ CT-06: availability con available=false -> Booking responde 409 sin llamar a reserve (149.14102ms)
+✖ failing tests:
+	1) The following request was expected but not received: 
+EXIT=1
+ℹ fail 3
+ℹ pass 2
+
+## Mutación p3 (cambio COMPATIBLE: campo adicional en availability)
+diff src/inventory.js /tmp/claude-1000/s/985209103594/scratchpad/contract-break/p3/inventory.js
+21c21
+<   res.json({ roomId: room.id, available: room.available, checkedAt: new Date().toISOString() });
+---
+>   res.json({ roomId: room.id, available: room.available, checkedAt: new Date().toISOString(), pricePerNight: room.pricePerNight });
+
+## P3: INT_SRC_DIR=/tmp/claude-1000/s/985209103594/scratchpad/contract-break/p3 npm run test:contract:provider
+✔ CT-01..CT-06: inventory-api (src/inventory.js real) cumple el pact de booking-api (1175.205059ms)
+ℹ pass 1
+ℹ fail 0
+EXIT=0

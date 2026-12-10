@@ -1,0 +1,388 @@
+{
+  "consumer": {
+    "name": "booking-api"
+  },
+  "interactions": [
+    {
+      "description": "CT-01 consulta de disponibilidad de una habitación disponible",
+      "providerStates": [
+        {
+          "name": "R101 existe y está disponible"
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "path": "/rooms/R101/availability"
+      },
+      "response": {
+        "body": {
+          "available": true,
+          "checkedAt": "2026-01-15T10:30:00.000Z",
+          "roomId": "R101"
+        },
+        "headers": {
+          "Content-Type": "application/json; charset=utf-8"
+        },
+        "matchingRules": {
+          "body": {
+            "$.available": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.checkedAt": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,3})?Z$"
+                }
+              ]
+            },
+            "$.roomId": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          },
+          "header": {
+            "Content-Type": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^application\\/json(;.*)?$"
+                }
+              ]
+            }
+          }
+        },
+        "status": 200
+      }
+    },
+    {
+      "description": "CT-02 consulta de disponibilidad de una habitación inexistente",
+      "providerStates": [
+        {
+          "name": "R999 no existe"
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "path": "/rooms/R999/availability"
+      },
+      "response": {
+        "body": {
+          "error": {
+            "code": "ROOM_NOT_FOUND",
+            "message": "Habitación no encontrada"
+          }
+        },
+        "headers": {
+          "Content-Type": "application/json; charset=utf-8"
+        },
+        "matchingRules": {
+          "body": {
+            "$.error.message": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          },
+          "header": {
+            "Content-Type": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^application\\/json(;.*)?$"
+                }
+              ]
+            }
+          }
+        },
+        "status": 404
+      }
+    },
+    {
+      "description": "CT-03a consulta de disponibilidad previa a una reserva concurrente",
+      "providerStates": [
+        {
+          "name": "R102 existe y está disponible"
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "path": "/rooms/R102/availability"
+      },
+      "response": {
+        "body": {
+          "available": true,
+          "checkedAt": "2026-01-15T10:30:00.000Z",
+          "roomId": "R102"
+        },
+        "headers": {
+          "Content-Type": "application/json; charset=utf-8"
+        },
+        "matchingRules": {
+          "body": {
+            "$.available": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.checkedAt": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,3})?Z$"
+                }
+              ]
+            },
+            "$.roomId": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          },
+          "header": {
+            "Content-Type": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^application\\/json(;.*)?$"
+                }
+              ]
+            }
+          }
+        },
+        "status": 200
+      }
+    },
+    {
+      "description": "CT-03 reserva de una habitación ya no disponible",
+      "providerStates": [
+        {
+          "name": "R102 fue reservada por otro cliente después de la consulta de disponibilidad"
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/rooms/R102/reserve"
+      },
+      "response": {
+        "body": {
+          "error": {
+            "code": "ROOM_UNAVAILABLE",
+            "message": "La habitación no está disponible"
+          }
+        },
+        "headers": {
+          "Content-Type": "application/json; charset=utf-8"
+        },
+        "matchingRules": {
+          "body": {
+            "$.error.message": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          },
+          "header": {
+            "Content-Type": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^application\\/json(;.*)?$"
+                }
+              ]
+            }
+          }
+        },
+        "status": 409
+      }
+    },
+    {
+      "description": "CT-04 reserva (hold) de una habitación disponible",
+      "providerStates": [
+        {
+          "name": "R101 existe y está disponible"
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/rooms/R101/reserve"
+      },
+      "response": {
+        "body": {
+          "reserved": true,
+          "roomId": "R101",
+          "status": "HELD"
+        },
+        "headers": {
+          "Content-Type": "application/json; charset=utf-8"
+        },
+        "matchingRules": {
+          "header": {
+            "Content-Type": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^application\\/json(;.*)?$"
+                }
+              ]
+            }
+          }
+        },
+        "status": 200
+      }
+    },
+    {
+      "description": "CT-05 reserva de una habitación inexistente",
+      "providerStates": [
+        {
+          "name": "R999 no existe"
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/rooms/R999/reserve"
+      },
+      "response": {
+        "body": {
+          "error": {
+            "code": "ROOM_NOT_FOUND",
+            "message": "Habitación no encontrada"
+          }
+        },
+        "headers": {
+          "Content-Type": "application/json; charset=utf-8"
+        },
+        "matchingRules": {
+          "body": {
+            "$.error.message": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          },
+          "header": {
+            "Content-Type": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^application\\/json(;.*)?$"
+                }
+              ]
+            }
+          }
+        },
+        "status": 404
+      }
+    },
+    {
+      "description": "CT-06 consulta de disponibilidad de una habitación no disponible",
+      "providerStates": [
+        {
+          "name": "R103 existe y no está disponible"
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "path": "/rooms/R103/availability"
+      },
+      "response": {
+        "body": {
+          "available": false,
+          "checkedAt": "2026-01-15T10:30:00.000Z",
+          "roomId": "R103"
+        },
+        "headers": {
+          "Content-Type": "application/json; charset=utf-8"
+        },
+        "matchingRules": {
+          "body": {
+            "$.available": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.checkedAt": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,3})?Z$"
+                }
+              ]
+            },
+            "$.roomId": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          },
+          "header": {
+            "Content-Type": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^application\\/json(;.*)?$"
+                }
+              ]
+            }
+          }
+        },
+        "status": 200
+      }
+    }
+  ],
+  "metadata": {
+    "pact-js": {
+      "version": "16.4.0"
+    },
+    "pactRust": {
+      "ffi": "0.5.4",
+      "models": "1.3.11"
+    },
+    "pactSpecification": {
+      "version": "3.0.0"
+    }
+  },
+  "provider": {
+    "name": "inventory-api"
+  }
+}

@@ -1,0 +1,5 @@
+node --check src/booking.js
+node --check src/dev.js
+node --check src/gateway.js
+node --check src/inventory.js
+node --check public/app.js

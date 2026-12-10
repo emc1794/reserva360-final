@@ -1,0 +1,364 @@
+# Reserva360 — Pipeline de CI con Quality Gates (estrategia §5.8 y §8.6, G1–G7)
+#
+# Flujo:  validate (G1) ─┬─> integration (G2) ─┬─> ui (G4) ──> perf-smoke (G5) ──> perf-extended (solo push a main / dispatch)
+#                        └─> contract (G3) ────┘
+#         quality-gates: agrega G1–G5 en un único check (para "required status checks" en la protección de main).
+#         G6 (evidencias): cada job sube sus reportes y logs con if: always().
+#         G7 (deploy): NO implementado (Q-05 fuera de alcance). Ver qa-deliverables/06-cicd/cicd-report.md §7.
+#
+# Solo se ejecutan scripts que existen en package.json. No hay script de build, lint ni pruebas unitarias
+# (app Node/Express sin transpilación; estrategia §5.1): G1 = npm ci reproducible + node --check + readiness.
+# Las pruebas KNOWN DEFECT (node:test `todo`, Playwright `test.fail`) se ejecutan dentro de cada suite y no
+# cambian su exit code; cualquier otro fallo sí lo cambia. Prohibido continue-on-error y "|| true" en los gates.
+
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      perf_scenario:
+        description: "Escenario k6 extendido que se ejecuta tras los gates (none = solo los gates)"
+        type: choice
+        options: [load, stress, spike, soak, none]
+        default: load
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    # "shell: bash" explícito => bash -eo pipefail: un fallo antes de "| tee" hace fallar el paso.
+    shell: bash
+
+env:
+  # Node fijado a la versión con la que se validaron todas las suites en local (20.6.0).
+  # Justificación y ruta de actualización en cicd-report.md §3.
+  NODE_VERSION: "20.6.0"
+  K6_VERSION: "2.4.0"
+  # Desactiva la telemetría de Pact (contract-config.js ya lo hace por defecto; se deja explícito).
+  PACT_DO_NOT_TRACK: "true"
+  # Logs de cada suite (salida spec/list/k6) que se publican como artifacts. Carpeta del workspace que solo existe en el runner.
+  LOG_DIR: ci-logs
+
+jobs:
+  validate:
+    name: G1 · Build y entorno
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node ${{ env.NODE_VERSION }} (caché npm)
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - name: Versiones del entorno
+        run: |
+          node --version
+          npm --version
+
+      - name: Instalación reproducible (npm ci)
+        run: npm ci
+
+      - name: Comprobación de sintaxis (node --check) — no existe script de build
+        run: |
+          for f in src/*.js public/app.js; do
+            echo "node --check $f"
+            node --check "$f"
+          done
+
+      - name: Arranque (npm start) y readiness de los 3 health
+        run: |
+          mkdir -p "$LOG_DIR"
+          # setsid: npm start y sus 3 hijos quedan en su propio grupo de procesos para pararlos juntos.
+          setsid npm start > "$LOG_DIR/app-start.log" 2>&1 &
+          APP_PID=$!
+          stop_app() { if kill -0 "$APP_PID" 2>/dev/null; then kill -TERM -- "-$APP_PID"; fi; }
+          trap stop_app EXIT
+          for url in http://127.0.0.1:4001/health http://127.0.0.1:4002/health http://127.0.0.1:3000/api/health; do
+            ready=0
+            for _ in $(seq 1 30); do
+              if curl -fsS --max-time 2 "$url" | grep -q '"status":"UP"'; then ready=1; break; fi
+              sleep 1
+            done
+            if [ "$ready" -ne 1 ]; then
+              echo "::error::$url no alcanzó readiness en 30 s"
+              cat "$LOG_DIR/app-start.log"
+              exit 1
+            fi
+            echo "UP  $url"
+          done
+
+      - name: Subir logs de arranque
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: g1-validate-logs
+          path: ci-logs/
+          retention-days: 14
+
+  integration:
+    name: G2 · Integración Booking↔Inventory
+    needs: validate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup Node ${{ env.NODE_VERSION }} (caché npm)
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - name: npm ci
+        run: npm ci
+
+      - name: npm run test:integration
+        run: |
+          mkdir -p "$LOG_DIR"
+          npm run test:integration 2>&1 | tee "$LOG_DIR/integration.log"
+
+      - name: Resumen (incluye known defects como todo)
+        if: always()
+        run: |
+          {
+            echo "### G2 · Integración"
+            echo '```'
+            sed -n -E '/^ℹ (tests|suites|pass|fail|cancelled|skipped|todo|duration_ms)/p' "$LOG_DIR/integration.log"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Subir log de integración
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: g2-integration-logs
+          path: ci-logs/
+          retention-days: 14
+
+  contract:
+    name: G3 · Contrato (consumer → provider)
+    needs: validate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup Node ${{ env.NODE_VERSION }} (caché npm)
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - name: npm ci
+        run: npm ci
+
+      - name: Consumer — genera pacts/booking-api-inventory-api.json
+        run: |
+          mkdir -p "$LOG_DIR"
+          npm run test:contract:consumer 2>&1 | tee "$LOG_DIR/contract-consumer.log"
+
+      - name: Provider — verifica el pact contra src/inventory.js real
+        run: npm run test:contract:provider 2>&1 | tee "$LOG_DIR/contract-provider.log"
+
+      - name: El pact regenerado coincide con el versionado en el commit
+        run: |
+          # Falla si Booking cambió su uso de Inventory sin actualizar pacts/ en el mismo PR (estrategia §8.5).
+          if [ -n "$(git status --porcelain -- pacts/)" ]; then
+            echo "::error::pacts/ difiere del commit: regenera el pact (npm run test:contract:consumer) y commitéalo"
+            git status --porcelain -- pacts/
+            git --no-pager diff -- pacts/
+            exit 1
+          fi
+          echo "pacts/ sin cambios respecto al commit"
+
+      - name: Subir pact y logs de contrato
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: g3-contract-pacts-and-logs
+          path: |
+            pacts/
+            ci-logs/
+          retention-days: 14
+
+  ui:
+    name: G4 · UI/E2E (Playwright, Chromium)
+    needs: [integration, contract]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup Node ${{ env.NODE_VERSION }} (caché npm)
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - name: npm ci
+        run: npm ci
+
+      - name: Instalar Chromium de Playwright (con dependencias del SO)
+        run: npx playwright install --with-deps chromium
+
+      - name: npm run test:ui
+        # GitHub Actions define CI=true: playwright.config.js aplica forbidOnly, retries=1 y workers=2.
+        run: |
+          mkdir -p "$LOG_DIR"
+          npm run test:ui 2>&1 | tee "$LOG_DIR/ui.log"
+
+      - name: Subir reporte HTML, JUnit, trazas y log
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: g4-ui-playwright
+          path: |
+            playwright-report/
+            test-results/
+            ci-logs/
+          retention-days: 14
+
+  perf-smoke:
+    name: G5 · Rendimiento smoke (k6)
+    needs: ui
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup Node ${{ env.NODE_VERSION }} (caché npm)
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - name: npm ci
+        run: npm ci
+      - name: Instalar k6 ${{ env.K6_VERSION }}
+        uses: grafana/setup-k6-action@c47136d33d365efbeb9ae7266908b5dcf98cdece # v1.3.0
+        with:
+          k6-version: ${{ env.K6_VERSION }}
+
+      - name: npm run perf:smoke (exit 99 si se incumple algún threshold)
+        run: |
+          mkdir -p "$LOG_DIR"
+          npm run perf:smoke 2>&1 | tee "$LOG_DIR/perf-smoke.log"
+
+      - name: Resumen k6
+        if: always()
+        run: |
+          if [ -f performance/results/smoke/summary.md ]; then
+            cat performance/results/smoke/summary.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Subir resultados de smoke
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: g5-perf-smoke
+          path: |
+            performance/results/smoke/
+            ci-logs/
+          retention-days: 14
+
+  quality-gates:
+    name: Quality Gates (G1–G5)
+    if: always()
+    needs: [validate, integration, contract, ui, perf-smoke]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Evaluar resultado de los gates
+        env:
+          NEEDS_JSON: ${{ toJSON(needs) }}
+        run: |
+          echo "### Quality Gates" >> "$GITHUB_STEP_SUMMARY"
+          jq -r 'to_entries[] | "- \(.key): \(.value.result)"' <<< "$NEEDS_JSON" | tee -a "$GITHUB_STEP_SUMMARY"
+          failed=$(jq -r '[to_entries[] | select(.value.result != "success") | .key] | join(", ")' <<< "$NEEDS_JSON")
+          if [ -n "$failed" ]; then
+            echo "::error::Quality gates no superados: $failed"
+            exit 1
+          fi
+          echo "Todos los gates G1–G5 en verde"
+
+  perf-extended:
+    # load en cada push a main; load/stress/spike/soak bajo demanda (workflow_dispatch). Nunca en PR.
+    name: Rendimiento extendido (k6)
+    needs: perf-smoke
+    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.perf_scenario != 'none')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - name: Elegir escenario
+        id: pick
+        env:
+          EVENT: ${{ github.event_name }}
+          INPUT_SCENARIO: ${{ inputs.perf_scenario }}
+        run: |
+          if [ "$EVENT" = "push" ]; then s=load; else s="$INPUT_SCENARIO"; fi
+          case "$s" in
+            load|stress|spike|soak) ;;
+            *) echo "::error::Escenario no válido: $s"; exit 1 ;;
+          esac
+          echo "scenario=$s" >> "$GITHUB_OUTPUT"
+          echo "Escenario: $s"
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup Node ${{ env.NODE_VERSION }} (caché npm)
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - name: npm ci
+        run: npm ci
+      - name: Instalar k6 ${{ env.K6_VERSION }}
+        uses: grafana/setup-k6-action@c47136d33d365efbeb9ae7266908b5dcf98cdece # v1.3.0
+        with:
+          k6-version: ${{ env.K6_VERSION }}
+
+      - name: npm run perf:<escenario>
+        env:
+          SCENARIO: ${{ steps.pick.outputs.scenario }}
+        run: |
+          mkdir -p "$LOG_DIR"
+          npm run "perf:${SCENARIO}" 2>&1 | tee "$LOG_DIR/perf-${SCENARIO}.log"
+
+      - name: Resumen k6
+        if: always() && steps.pick.outputs.scenario != ''
+        env:
+          SCENARIO: ${{ steps.pick.outputs.scenario }}
+        run: |
+          if [ -f "performance/results/${SCENARIO}/summary.md" ]; then
+            cat "performance/results/${SCENARIO}/summary.md" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Subir resultados
+        if: always() && steps.pick.outputs.scenario != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: perf-${{ steps.pick.outputs.scenario }}
+          path: |
+            performance/results/${{ steps.pick.outputs.scenario }}/
+            ci-logs/
+          retention-days: 14

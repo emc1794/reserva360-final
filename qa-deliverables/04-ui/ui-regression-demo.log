@@ -1,0 +1,145 @@
+# Demo de sensibilidad UI: mutante en copia de public/app.js (public/ original intacto)
+# fecha: 2026-12-10T17:37:26-04:00  node: v20.6.0
+# mutación (diff original -> mutante):
+--- public/app.js	2026-12-04 17:46:08.000000000 -0400
++++ /tmp/claude-1000/s/985209103594/scratchpad/ui-mutant/public/app.js	2026-12-10 17:37:26.872861732 -0400
+@@ -18,7 +18,7 @@
+     card.className = "room";
+     card.innerHTML = `<h3>${room.name}</h3><p>${room.id} · ${room.type} · Capacidad ${room.capacity}</p><div class="price">$${room.pricePerNight} <small>/ noche</small></div><span class="pill ${room.available ? "" : "off"}">${room.available ? "Disponible" : "No disponible"}</span>`;
+     roomList.appendChild(card);
+-    if (room.available) {
++    if (true) { // MUTANTE: se elimina el filtro de disponibilidad
+       const option = document.createElement("option");
+       option.value = room.id; option.textContent = `${room.id} – ${room.name}`;
+       roomSelect.appendChild(option);
+# comando: INT_SRC_DIR=/tmp/claude-1000/s/985209103594/scratchpad/ui-mutant/src npx playwright test --reporter=list --output=<scratchpad>
+
+Running 13 tests using 6 workers
+
+  ✓   1 [chromium] › tests/ui/reserva-errors.spec.js:39:3 › Reserva360 UI – Inventory no disponible al cargar › UI-07 sin Inventory la pantalla indica 'Servicio no disponible' y no ofrece habitaciones (633ms)
+  ✓   3 [chromium] › tests/ui/reserva.spec.js:12:3 › Reserva360 UI – flujos críticos › UI-01 la pantalla carga, muestra 3 habitaciones y 'Servicios operativos' (1.0s)
+  ✓   2 [chromium] › tests/ui/reserva-errors.spec.js:10:3 › Reserva360 UI – errores de servicio visibles › UI-06 la habitación se agota entre la carga y el envío: se muestra el error de la API (1.1s)
+  ✓   4 [chromium] › tests/ui/reserva-errors.spec.js:25:3 › Reserva360 UI – errores de servicio visibles › UI-08 Inventory cae tras la carga: la reserva muestra 'No fue posible comunicarse con Inventario' (1.1s)
+  ✘   5 [chromium] › tests/ui/known-defects.spec.js:10:1 › SEC-01 customerName con marcado HTML se muestra como texto, no se interpreta (D-06) (1.1s)
+  ✓   7 [chromium] › tests/ui/reserva.spec.js:36:3 › Reserva360 UI – flujos críticos › UI-03 una reserva válida muestra 'Reserva Bxxxx confirmada correctamente.' (881ms)
+  ✓  10 [chromium] › tests/ui/reserva.spec.js:81:5 › UI-04 formulario incompleto o inválido: validación nativa y sin envío › UI-04 nombre de 1 carácter (minlength=2) (848ms)
+  ✓   9 [chromium] › tests/ui/reserva.spec.js:81:5 › UI-04 formulario incompleto o inválido: validación nativa y sin envío › UI-04 nombre vacío (882ms)
+  ✓  11 [chromium] › tests/ui/reserva.spec.js:81:5 › UI-04 formulario incompleto o inválido: validación nativa y sin envío › UI-04 sin habitación (902ms)
+  ✓  12 [chromium] › tests/ui/reserva.spec.js:81:5 › UI-04 formulario incompleto o inválido: validación nativa y sin envío › UI-04 0 noches (min=1) (802ms)
+  ✓  13 [chromium] › tests/ui/reserva.spec.js:81:5 › UI-04 formulario incompleto o inválido: validación nativa y sin envío › UI-04 31 noches (max=30) (704ms)
+  ✘   6 [chromium] › tests/ui/reserva.spec.js:24:3 › Reserva360 UI – flujos críticos › UI-02 R103 aparece 'No disponible' y no es opción del select 'Habitación' (6.0s)
+  ✘   8 [chromium] › tests/ui/reserva.spec.js:48:3 › Reserva360 UI – flujos críticos › UI-05 tras reservar, la habitación queda 'No disponible', sale del select y aparece en 'Reservas registradas' (5.9s)
+
+
+  1) [chromium] › tests/ui/reserva.spec.js:24:3 › Reserva360 UI – flujos críticos › UI-02 R103 aparece 'No disponible' y no es opción del select 'Habitación' 
+
+    Error: expect(locator).toHaveText(expected) failed
+
+    Locator: getByLabel('Habitación').getByRole('option')
+    Timeout: 5000ms
+    - Expected  - 0
+    + Received  + 1
+
+      Array [
+        "Selecciona una habitación",
+        "R101 – Suite Andina",
+        "R102 – Habitación Ejecutiva",
+    +   "R103 – Habitación Familiar",
+      ]
+
+    Call log:
+      - Expect "toHaveText" getByLabel('Habitación').getByRole('option') with timeout 5000ms
+      - waiting for getByLabel('Habitación').getByRole('option')
+        14 × locator resolved to 4 elements
+
+
+      26 |     await expect(reservaPage.availability("R103", "Disponible")).toHaveCount(0);
+      27 |     // Placeholder + solo las disponibles, en el orden del inventario.
+    > 28 |     await expect(reservaPage.roomOptions()).toHaveText([
+         |                                             ^
+      29 |       "Selecciona una habitación",
+      30 |       "R101 – Suite Andina",
+      31 |       "R102 – Habitación Ejecutiva"
+        at /home/erlan/Descargas/soe-mastria/modulo-7-qa/Reserva360/tests/ui/reserva.spec.js:28:45
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../../../../../../tmp/claude-1000/s/985209103594/scratchpad/mutant-results/reserva-Reserva360-UI-–-fl-e8e10-ción-del-select-Habitación--chromium/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: inventory.log (text/plain) ──────────────────────────────────────────────────────
+    Inventory API listening on 40619
+    
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #3: booking.log (text/plain) ────────────────────────────────────────────────────────
+    Booking API listening on 38663; inventory=http://127.0.0.1:40619
+    
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #4: gateway.log (text/plain) ────────────────────────────────────────────────────────
+    Reserva360 UI/Gateway listening on 34283
+    
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #5: video (video/webm) ──────────────────────────────────────────────────────────────
+    ../../../../../../tmp/claude-1000/s/985209103594/scratchpad/mutant-results/reserva-Reserva360-UI-–-fl-e8e10-ción-del-select-Habitación--chromium/video.webm
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../../../../../tmp/claude-1000/s/985209103594/scratchpad/mutant-results/reserva-Reserva360-UI-–-fl-e8e10-ción-del-select-Habitación--chromium/error-context.md
+
+  2) [chromium] › tests/ui/reserva.spec.js:48:3 › Reserva360 UI – flujos críticos › UI-05 tras reservar, la habitación queda 'No disponible', sale del select y aparece en 'Reservas registradas' 
+
+    Error: expect(locator).toHaveCount(expected) failed
+
+    Locator:  getByLabel('Habitación').getByRole('option', { name: /^R102 / })
+    Expected: 0
+    Received: 1
+    Timeout:  5000ms
+
+    Call log:
+      - Expect "toHaveCount" getByLabel('Habitación').getByRole('option', { name: /^R102 / }) with timeout 5000ms
+      - waiting for getByLabel('Habitación').getByRole('option', { name: /^R102 / })
+        14 × locator resolved to 1 element
+           - unexpected value "1"
+
+
+      55 |
+      56 |     await expect(reservaPage.availability("R102", "No disponible")).toBeVisible();
+    > 57 |     await expect(reservaPage.roomOption("R102")).toHaveCount(0);
+         |                                                  ^
+      58 |     await expect(reservaPage.roomOption("R101")).toHaveCount(1); // la otra sigue disponible
+      59 |     await expect(reservaPage.bookingList.getByText(`${bookingId} · QA Tester · R102 · 4 noches · CONFIRMED`, { exact: true })).toBeVisible();
+      60 |   });
+        at /home/erlan/Descargas/soe-mastria/modulo-7-qa/Reserva360/tests/ui/reserva.spec.js:57:50
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../../../../../../tmp/claude-1000/s/985209103594/scratchpad/mutant-results/reserva-Reserva360-UI-–-fl-cef63-ce-en-Reservas-registradas--chromium/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: inventory.log (text/plain) ──────────────────────────────────────────────────────
+    Inventory API listening on 41615
+    
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #3: booking.log (text/plain) ────────────────────────────────────────────────────────
+    Booking API listening on 37767; inventory=http://127.0.0.1:41615
+    
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #4: gateway.log (text/plain) ────────────────────────────────────────────────────────
+    Reserva360 UI/Gateway listening on 39987
+    
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #5: video (video/webm) ──────────────────────────────────────────────────────────────
+    ../../../../../../tmp/claude-1000/s/985209103594/scratchpad/mutant-results/reserva-Reserva360-UI-–-fl-cef63-ce-en-Reservas-registradas--chromium/video.webm
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../../../../../tmp/claude-1000/s/985209103594/scratchpad/mutant-results/reserva-Reserva360-UI-–-fl-cef63-ce-en-Reservas-registradas--chromium/error-context.md
+
+  2 failed
+    [chromium] › tests/ui/reserva.spec.js:24:3 › Reserva360 UI – flujos críticos › UI-02 R103 aparece 'No disponible' y no es opción del select 'Habitación' 
+    [chromium] › tests/ui/reserva.spec.js:48:3 › Reserva360 UI – flujos críticos › UI-05 tras reservar, la habitación queda 'No disponible', sale del select y aparece en 'Reservas registradas' 
+  11 passed (7.5s)
+exit code: 1
+# integridad: public/ original no modificado (sha256 public/app.js = 1997644fa896acf90346ab1133e7941c64faa9a4fd46b3a1c1881526d807547e); la mutación solo existe en el scratchpad

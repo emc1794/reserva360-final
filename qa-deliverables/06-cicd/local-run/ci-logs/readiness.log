@@ -1,0 +1,4 @@
+curl: (7) Failed to connect to 127.0.0.1 port 4001 after 0 ms: Conexión rehusada
+UP  http://127.0.0.1:4001/health
+UP  http://127.0.0.1:4002/health
+UP  http://127.0.0.1:3000/api/health

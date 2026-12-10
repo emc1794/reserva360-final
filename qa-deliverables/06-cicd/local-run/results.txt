@@ -1,0 +1,14 @@
+date: 2026-12-10T18:27:32-04:00
+node: v20.6.0  npm: 9.8.1  k6: k6 v2.4.0 (commit/dd9395906d, go1.26.11, linux/amd64)
+Linux 6.8.0-149-generic x86_64
+G1 npm ci                          exit=0      1s
+G1 node --check                    exit=0      0s
+G1 npm start+readiness             exit=0      1s
+puertos 3000/4001/4002 liberados tras stop_app
+G2 test:integration                exit=0      2s
+G3 test:contract:consumer          exit=0      1s
+G3 test:contract:provider          exit=0      2s
+G3 pact determinista (sha256)      exit=0      0s
+G3 test:contract (agregado)        exit=0      3s
+G4 test:ui                         exit=0      6s
+G5 perf:smoke                      exit=0     62s

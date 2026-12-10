@@ -1,0 +1,129 @@
+# Comando: /home/erlan/.nvm/versions/node/v20.6.0/bin/node --test --test-reporter=spec tests/integration/
+# Fecha: 2026-12-10T16:54:40-04:00  Node: v20.6.0
+✔ INT-01 reserva exitosa: Booking consulta y reserva en Inventory y persiste la reserva (267.610546ms)
+✔ INT-02 habitación no disponible: 409 ROOM_UNAVAILABLE sin reservar ni crear booking (266.502808ms)
+✔ INT-03 habitación inexistente: 404 ROOM_NOT_FOUND reenviado desde Inventory, sin reserva (266.211229ms)
+▶ INT-04 datos inválidos: 400 VALIDATION_ERROR y 0 llamadas a Inventory
+  ✔ nights:0 (6.900855ms)
+  ✔ nights:31 (2.538233ms)
+  ✔ nights:2.5 (4.381527ms)
+  ✔ nights:"2" (string) (2.99242ms)
+  ✔ sin nights (2.486927ms)
+  ✔ customerName:"   " (2.757226ms)
+  ✔ customerName numérico (2.316085ms)
+  ✔ sin roomId (1.962168ms)
+  ✔ roomId numérico (2.184466ms)
+  ✔ body vacío {} (2.163397ms)
+▶ INT-04 datos inválidos: 400 VALIDATION_ERROR y 0 llamadas a Inventory (263.74966ms)
+
+▶ INT-05 Inventory no disponible: 503 INVENTORY_SERVICE_UNAVAILABLE y sin reservas
+  ✔ INT-05a INVENTORY_URL apunta a un puerto cerrado (134.784719ms)
+  ✔ INT-05b Inventory se detiene tras arrancar (Booking sigue vivo) (250.037479ms)
+▶ INT-05 Inventory no disponible: 503 INVENTORY_SERVICE_UNAVAILABLE y sin reservas (385.502359ms)
+
+✔ INT-06 doble intento concurrente sobre R102: exactamente 1x201 y 4x409 (281.968092ms)
+ℹ POST reserve observados: 5 de 5; statuses=200,409,409,409,409 (los 409 que no llegan a reserve los genera Booking tras availability=false; los que llegan los reenvía desde Inventory)
+✖ INT-07 roomId vacío debe dar 400 VALIDATION_ERROR sin llamar a Inventory (301.029425ms) # KNOWN DEFECT D-02: observado 503 INVENTORY_SERVICE_UNAVAILABLE
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  503 !== 400
+  
+      at TestContext.<anonymous> (/home/erlan/Descargas/soe-mastria/modulo-7-qa/Reserva360/tests/integration/known-defects.int.test.js:37:12)
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      at async Test.run (node:internal/test_runner/test:582:9)
+      at async startSubtest (node:internal/test_runner/harness:207:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 503,
+    expected: 400,
+    operator: 'strictEqual'
+  }
+
+ℹ observado: 503 {"error":{"code":"INVENTORY_SERVICE_UNAVAILABLE","message":"No fue posible comunicarse con Inventario"}}; llamadas a Inventory: ["GET /rooms//availability"]
+✖ INT-08 JSON malformado debe dar 400 con el modelo de error {error:{code:VALIDATION_ERROR}} (243.510547ms) # KNOWN DEFECT D-03: observado 400 con página HTML de Express
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /application\/json/. Input:
+  
+  'text/html; charset=utf-8'
+  
+      at TestContext.<anonymous> (/home/erlan/Descargas/soe-mastria/modulo-7-qa/Reserva360/tests/integration/known-defects.int.test.js:60:12)
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      at async Test.run (node:internal/test_runner/test:582:9)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:326:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'text/html; charset=utf-8',
+    expected: /application\/json/,
+    operator: 'match'
+  }
+
+ℹ observado: 400 content-type=text/html; charset=utf-8 body[0..80]="<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error</tit"
+✖ INT-09 /api/health del gateway debe reflejar la caída de Inventory (363.574535ms) # KNOWN DEFECT D-07: observado 200 status UP con Inventory detenido
+  AssertionError [ERR_ASSERTION]: el health no debe ser UP con Inventory caído
+      at TestContext.<anonymous> (/home/erlan/Descargas/soe-mastria/modulo-7-qa/Reserva360/tests/integration/known-defects.int.test.js:81:12)
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      at async Test.run (node:internal/test_runner/test:582:9)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:326:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: true,
+    expected: false,
+    operator: 'strictEqual'
+  }
+
+ℹ observado /api/health: 200 {"service":"reserva360-gateway","status":"UP"}
+ℹ tests 21
+ℹ suites 0
+ℹ pass 18
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 3
+ℹ duration_ms 1768.913816
+
+✖ failing tests:
+
+✖ INT-07 roomId vacío debe dar 400 VALIDATION_ERROR sin llamar a Inventory (301.029425ms) # KNOWN DEFECT D-02: observado 503 INVENTORY_SERVICE_UNAVAILABLE
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  503 !== 400
+  
+      at TestContext.<anonymous> (/home/erlan/Descargas/soe-mastria/modulo-7-qa/Reserva360/tests/integration/known-defects.int.test.js:37:12)
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      at async Test.run (node:internal/test_runner/test:582:9)
+      at async startSubtest (node:internal/test_runner/harness:207:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 503,
+    expected: 400,
+    operator: 'strictEqual'
+  }
+
+✖ INT-08 JSON malformado debe dar 400 con el modelo de error {error:{code:VALIDATION_ERROR}} (243.510547ms) # KNOWN DEFECT D-03: observado 400 con página HTML de Express
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /application\/json/. Input:
+  
+  'text/html; charset=utf-8'
+  
+      at TestContext.<anonymous> (/home/erlan/Descargas/soe-mastria/modulo-7-qa/Reserva360/tests/integration/known-defects.int.test.js:60:12)
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      at async Test.run (node:internal/test_runner/test:582:9)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:326:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'text/html; charset=utf-8',
+    expected: /application\/json/,
+    operator: 'match'
+  }
+
+✖ INT-09 /api/health del gateway debe reflejar la caída de Inventory (363.574535ms) # KNOWN DEFECT D-07: observado 200 status UP con Inventory detenido
+  AssertionError [ERR_ASSERTION]: el health no debe ser UP con Inventory caído
+      at TestContext.<anonymous> (/home/erlan/Descargas/soe-mastria/modulo-7-qa/Reserva360/tests/integration/known-defects.int.test.js:81:12)
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      at async Test.run (node:internal/test_runner/test:582:9)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:326:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: true,
+    expected: false,
+    operator: 'strictEqual'
+  }
+# EXIT=0

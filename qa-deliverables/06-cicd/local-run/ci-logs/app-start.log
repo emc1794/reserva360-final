@@ -1,0 +1,7 @@
+
+> reserva360-proyecto-final@1.0.0 start
+> node src/dev.js
+
+Booking API listening on 4002; inventory=http://localhost:4001
+Reserva360 UI/Gateway listening on 3000
+Inventory API listening on 4001

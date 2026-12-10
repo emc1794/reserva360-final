@@ -13,6 +13,7 @@
     "test:contract:consumer": "node --test --test-reporter=spec tests/contract/consumer/",
     "test:contract:provider": "node --test --test-reporter=spec tests/contract/provider/",
     "test:contract": "npm run test:contract:consumer && npm run test:contract:provider",
+    "test:resilience": "node --test --test-reporter=spec tests/resilience/",
     "test:ui": "playwright test",
     "test:ui:headed": "playwright test --headed --workers=1",
     "perf:smoke": "node performance/run-local.js smoke",

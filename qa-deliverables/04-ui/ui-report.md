@@ -122,7 +122,7 @@ Artefactos (ya en `.gitignore`): `playwright-report/` (HTML), `test-results/ui-j
 - **Solo Chromium** (Q-08). No se cubren Firefox ni WebKit.
 - El texto de la validación nativa depende del navegador y del locale, por eso no se afirma. La config fija `locale: es-ES` solo por consistencia.
 - `getFreePort()` libera el puerto antes de que el servicio lo ocupe. Con workers en paralelo existe una ventana teórica de colisión, que no se observó en 5 ejecuciones completas. Si aparece en CI, la mitigación es `workers: 1`. La readiness por `/health` ya falla rápido con los logs adjuntos.
-- **Observación de UX, no afirmada como defecto**: tras un error de reserva (UI-06), la UI no recarga habitaciones ni reservas. R101 sigue apareciendo "Disponible" y seleccionable hasta recargar la página. No figura en el enunciado ni en el intake. Se propone registrarla como observación (candidata a D-nuevo) para que la decida el orquestador.
+- **D-18 (registrado 2026-12-10 por decisión del usuario)**: tras un error de reserva (UI-06), la UI no recarga habitaciones ni reservas. R101 sigue apareciendo "Disponible" y seleccionable hasta recargar la página. Cubierto por la prueba known defect `D-18` en `tests/ui/known-defects.spec.js` (`test.fail()`, no bloquea; verificado que falla en la aserción "No disponible"). La suite UI pasa a 14 pruebas.
 - **D-10**: la UI exige `minlength=2`, mientras que la API acepta 1 carácter. UI-04 solo verifica el lado UI. La discrepancia con la API corresponde a integración.
 - **D-06** queda confirmado en el navegador mediante SEC-01: `customerName` se interpreta como HTML en "Reservas registradas".
 - UI-08 detiene Inventory a mitad del test con `stack.inventory.stop()`. El `stop()` final de la pila es idempotente.

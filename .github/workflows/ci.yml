@@ -1,8 +1,9 @@
 # Reserva360 — Pipeline de CI con Quality Gates (estrategia §5.8 y §8.6, G1–G7)
 #
 # Flujo:  validate (G1) ─┬─> integration (G2) ─┬─> ui (G4) ──> perf-smoke (G5) ──> perf-extended (solo push a main / dispatch)
-#                        └─> contract (G3) ────┘
-#         quality-gates: agrega G1–G5 en un único check (para "required status checks" en la protección de main).
+#                        ├─> contract (G3) ────┘
+#                        └─> resilience (G8)
+#         quality-gates: agrega G1–G5 y G8 en un único check (para "required status checks" en la protección de main).
 #         G6 (evidencias): cada job sube sus reportes y logs con if: always().
 #         G7 (deploy): NO implementado (Q-05 fuera de alcance). Ver qa-deliverables/06-cicd/cicd-report.md §7.
 #
@@ -280,10 +281,49 @@ jobs:
             ci-logs/
           retention-days: 14
 
+  resilience:
+    # G8: fallos inyectados localmente (proxy de fallos), ~7 s. Known defects D-04/D-05/D-19 como `todo`.
+    name: G8 · Resiliencia (local, acotada)
+    needs: validate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup Node ${{ env.NODE_VERSION }} (caché npm)
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - name: npm ci
+        run: npm ci
+      - name: npm run test:resilience
+        run: |
+          mkdir -p "$LOG_DIR"
+          npm run test:resilience 2>&1 | tee "$LOG_DIR/resilience.log"
+      - name: Resumen (incluye known defects como todo)
+        if: always()
+        run: |
+          {
+            echo "### G8 · Resiliencia"
+            echo '```'
+            sed -n -E '/^ℹ (tests|pass|fail|cancelled|skipped|todo|duration_ms)/p' "$LOG_DIR/resilience.log"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Subir log de resiliencia
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: g8-resilience-logs
+          path: ci-logs/
+          retention-days: 14
+
   quality-gates:
-    name: Quality Gates (G1–G5)
+    name: Quality Gates (G1–G5, G8)
     if: always()
-    needs: [validate, integration, contract, ui, perf-smoke]
+    needs: [validate, integration, contract, ui, perf-smoke, resilience]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -298,7 +338,7 @@ jobs:
             echo "::error::Quality gates no superados: $failed"
             exit 1
           fi
-          echo "Todos los gates G1–G5 en verde"
+          echo "Todos los gates G1–G5 y G8 en verde"
 
   perf-extended:
     # load en cada push a main; load/stress/spike/soak bajo demanda (workflow_dispatch). Nunca en PR.

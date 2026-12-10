@@ -1,0 +1,174 @@
+# Demostración de sensibilidad (mutaciones en copias de src/ en /tmp/claude-1000/s/985209103594/scratchpad/res-mut vía INT_SRC_DIR; node_modules enlazado; src/ real intacto) 2026-12-10T18:42:24-04:00
+
+================ m1-catch-500 ================
+43c43
+<     res.status(503).json({ error: { code: "INVENTORY_SERVICE_UNAVAILABLE", message: "No fue posible comunicarse con Inventario" } });
+---
+>     res.status(500).json({ error: { code: "INVENTORY_SERVICE_UNAVAILABLE", message: "No fue posible comunicarse con Inventario" } });
+✖ RES-05a respuesta de reserve perdida: Booking responde 503 y NO reintenta a ciegas el POST no idempotente (306.254041ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  500 !== 503
+ℹ observado: 500 {"error":{"code":"INVENTORY_SERVICE_UNAVAILABLE","message":"No fue posible comunicarse con Inventario"}}; reserve en Inventory: upstreamStatus=200 outcome=dropped-after-upstream
+✖ RES-05b respuesta de reserve perdida: no debe quedar la habitación HELD sin reserva (compensación o reconciliación) (276.783453ms) # KNOWN DEFECT D-05: sin compensación; observado: R101 HELD, 0 reservas y el reintento del cliente da 409
+  AssertionError [ERR_ASSERTION]: inconsistencia: habitación HELD con 0 reservas
+ℹ observado: 1er POST 500; R101 HELD=true; reservas=0; reintento del cliente => 409 ROOM_UNAVAILABLE
+✔ RES-06a doble envío secuencial: no duplica la reserva; el 2º recibe 409 ROOM_UNAVAILABLE (no la reserva original) (266.962104ms)
+ℹ 1º 201 B0001; 2º 409 {"error":{"code":"ROOM_UNAVAILABLE","message":"La habitación no está disponible"}}
+✔ RES-06b timeout del CLIENTE con éxito diferido en servidor: la reserva se crea igualmente y el reintento recibe 409 (resultado ambiguo sin idempotency key) (1103.772088ms)
+ℹ cliente abortó a 401 ms; reserva creada en servidor; reintento => 409 {"error":{"code":"ROOM_UNAVAILABLE","message":"La habitación no está disponible"}}
+✔ RES-01 Inventory lento (300 ms por llamada, < límite del cliente): la reserva completa y su latencia refleja la dependencia (920.600688ms)
+ℹ latencia baseline=42 ms; con +300 ms por llamada=610 ms
+✖ RES-02a Inventory colgado: Booking debería responder 503/504 dentro de un límite acotado (2232.300979ms) # KNOWN DEFECT D-04: fetch sin timeout en booking.js; observado: sin respuesta al cortar el cliente
+  AssertionError [ERR_ASSERTION]: Booking no respondió en 2000 ms (D-04)
+ℹ observado: aborted=true status=- tras 2001 ms (límite del cliente 2000 ms); peticiones colgadas en el proxy=1
+✖ RES-02b Inventory colgado: Booking sigue vivo, no crea reservas ni bloquea la habitación y se recupera al liberarse el cuelgue sin reinicio (272.504359ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  500 !== 503
+ℹ petición colgada: status=500 tras 36 ms (solo terminó al cortarse la conexión)
+✖ RES-02c Booking colgado detrás del gateway: el gateway debería responder 503/504 dentro de un límite acotado (2345.16932ms) # KNOWN DEFECT D-04 (mismo patrón en gateway.js: proxy con fetch sin timeout); observado: sin respuesta al cortar el cliente
+  AssertionError [ERR_ASSERTION]: el gateway no respondió en 2000 ms
+ℹ observado: aborted=true status=- tras 2001 ms (límite 2000 ms)
+✔ RES-03a availability responde 500 JSON: Booking reenvía status y body (passthrough D-09), sin reservar (265.263573ms)
+ℹ observado: 500 {"error":{"code":"INTERNAL_ERROR","message":"fallo inyectado"}}
+✖ RES-03b availability responde 502 no JSON (HTML): Booking responde 503 INVENTORY_SERVICE_UNAVAILABLE, sin reservar (255.420845ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  500 !== 503
+ℹ observado: 500 {"error":{"code":"INVENTORY_SERVICE_UNAVAILABLE","message":"No fue posible comunicarse con Inventario"}}
+✖ RES-03c conexión cortada en availability: 503 rápido, exactamente 1 intento (no hay reintento), sin reservar (247.530045ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  500 !== 503
+ℹ observado: 500 en 20 ms; llamadas availability=1
+✔ RES-03d reserve responde 500 JSON: passthrough del 500, habitación no retenida y sin reserva (268.404102ms)
+✖ RES-03e fallo transitorio (1 corte) y recuperación: el 1er intento da 503, el reintento DEL CLIENTE da 201 (246.236436ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  500 !== 503
+✖ RES-04a Inventory cae y se recupera: 503 rápido durante la caída y 201 tras volver, sin reiniciar Booking (237.634386ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  500 !== 503
+ℹ durante la caída: 500 en 21 ms
+✔ RES-04b Booking cae detrás del gateway: 503 UPSTREAM_UNAVAILABLE y recuperación sin reiniciar el gateway (546.7181ms)
+ℹ con Booking caído: GET 503, POST 503, /api/health 200 {"service":"reserva360-gateway","status":"UP"} (D-07)
+✖ RES-04c Reinicio aislado de Inventory no debe permitir reservar dos veces la misma habitación (384.413715ms) # KNOWN DEFECT D-18 (candidato, nuevo): estado en memoria; tras reiniciar solo Inventory, R101 vuelve a estar disponible y Booking crea una 2ª reserva
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  201 !== 409
+ℹ tras reiniciar Inventory: 2º POST R101 => 201; reservas CONFIRMED de R101 en Booking = 2
+ℹ tests 16
+ℹ suites 0
+ℹ pass 6
+ℹ fail 6
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 4
+ℹ duration_ms 7099.24781
+EXIT CODE m1-catch-500: 1
+
+================ m2-blind-retry ================
+28c28,29
+<     const reserveResponse = await fetch(`${INVENTORY_URL}/rooms/${encodeURIComponent(roomId)}/reserve`, { method: "POST" });
+---
+>     const doReserve = () => fetch(`${INVENTORY_URL}/rooms/${encodeURIComponent(roomId)}/reserve`, { method: "POST" });
+>     let reserveResponse; try { reserveResponse = await doReserve(); } catch (_e) { reserveResponse = await doReserve(); }
+✖ RES-05a respuesta de reserve perdida: Booking responde 503 y NO reintenta a ciegas el POST no idempotente (327.876768ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  409 !== 503
+ℹ observado: 409 {"error":{"code":"ROOM_UNAVAILABLE","message":"La habitación no está disponible"}}; reserve en Inventory: upstreamStatus=200 outcome=dropped-after-upstream
+✖ RES-05b respuesta de reserve perdida: no debe quedar la habitación HELD sin reserva (compensación o reconciliación) (278.458269ms) # KNOWN DEFECT D-05: sin compensación; observado: R101 HELD, 0 reservas y el reintento del cliente da 409
+  AssertionError [ERR_ASSERTION]: inconsistencia: habitación HELD con 0 reservas
+ℹ observado: 1er POST 409; R101 HELD=true; reservas=0; reintento del cliente => 409 ROOM_UNAVAILABLE
+✔ RES-06a doble envío secuencial: no duplica la reserva; el 2º recibe 409 ROOM_UNAVAILABLE (no la reserva original) (273.41735ms)
+ℹ 1º 201 B0001; 2º 409 {"error":{"code":"ROOM_UNAVAILABLE","message":"La habitación no está disponible"}}
+✔ RES-06b timeout del CLIENTE con éxito diferido en servidor: la reserva se crea igualmente y el reintento recibe 409 (resultado ambiguo sin idempotency key) (1074.147467ms)
+ℹ cliente abortó a 401 ms; reserva creada en servidor; reintento => 409 {"error":{"code":"ROOM_UNAVAILABLE","message":"La habitación no está disponible"}}
+✔ RES-01 Inventory lento (300 ms por llamada, < límite del cliente): la reserva completa y su latencia refleja la dependencia (880.965814ms)
+ℹ latencia baseline=41 ms; con +300 ms por llamada=614 ms
+✖ RES-02a Inventory colgado: Booking debería responder 503/504 dentro de un límite acotado (2234.125563ms) # KNOWN DEFECT D-04: fetch sin timeout en booking.js; observado: sin respuesta al cortar el cliente
+  AssertionError [ERR_ASSERTION]: Booking no respondió en 2000 ms (D-04)
+ℹ observado: aborted=true status=- tras 2002 ms (límite del cliente 2000 ms); peticiones colgadas en el proxy=1
+✔ RES-02b Inventory colgado: Booking sigue vivo, no crea reservas ni bloquea la habitación y se recupera al liberarse el cuelgue sin reinicio (292.702221ms)
+ℹ petición colgada: status=503 tras 37 ms (solo terminó al cortarse la conexión)
+✖ RES-02c Booking colgado detrás del gateway: el gateway debería responder 503/504 dentro de un límite acotado (2345.703461ms) # KNOWN DEFECT D-04 (mismo patrón en gateway.js: proxy con fetch sin timeout); observado: sin respuesta al cortar el cliente
+  AssertionError [ERR_ASSERTION]: el gateway no respondió en 2000 ms
+ℹ observado: aborted=true status=- tras 2001 ms (límite 2000 ms)
+✔ RES-03a availability responde 500 JSON: Booking reenvía status y body (passthrough D-09), sin reservar (259.751165ms)
+ℹ observado: 500 {"error":{"code":"INTERNAL_ERROR","message":"fallo inyectado"}}
+✔ RES-03b availability responde 502 no JSON (HTML): Booking responde 503 INVENTORY_SERVICE_UNAVAILABLE, sin reservar (255.159932ms)
+ℹ observado: 503 {"error":{"code":"INVENTORY_SERVICE_UNAVAILABLE","message":"No fue posible comunicarse con Inventario"}}
+✔ RES-03c conexión cortada en availability: 503 rápido, exactamente 1 intento (no hay reintento), sin reservar (249.980582ms)
+ℹ observado: 503 en 21 ms; llamadas availability=1
+✔ RES-03d reserve responde 500 JSON: passthrough del 500, habitación no retenida y sin reserva (264.714357ms)
+✔ RES-03e fallo transitorio (1 corte) y recuperación: el 1er intento da 503, el reintento DEL CLIENTE da 201 (263.670591ms)
+✔ RES-04a Inventory cae y se recupera: 503 rápido durante la caída y 201 tras volver, sin reiniciar Booking (427.807379ms)
+ℹ durante la caída: 503 en 20 ms
+ℹ /health de Booking con Inventory caído: 200 {"service":"booking-api","status":"UP"}
+✔ RES-04b Booking cae detrás del gateway: 503 UPSTREAM_UNAVAILABLE y recuperación sin reiniciar el gateway (538.339369ms)
+ℹ con Booking caído: GET 503, POST 503, /api/health 200 {"service":"reserva360-gateway","status":"UP"} (D-07)
+✖ RES-04c Reinicio aislado de Inventory no debe permitir reservar dos veces la misma habitación (387.707882ms) # KNOWN DEFECT D-18 (candidato, nuevo): estado en memoria; tras reiniciar solo Inventory, R101 vuelve a estar disponible y Booking crea una 2ª reserva
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  201 !== 409
+ℹ tras reiniciar Inventory: 2º POST R101 => 201; reservas CONFIRMED de R101 en Booking = 2
+ℹ tests 16
+ℹ suites 0
+ℹ pass 11
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 4
+ℹ duration_ms 7093.262084
+EXIT CODE m2-blind-retry: 1
+
+================ m3-fix-timeout ================
+21c21
+<     const availabilityResponse = await fetch(`${INVENTORY_URL}/rooms/${encodeURIComponent(roomId)}/availability`);
+---
+>     const availabilityResponse = await fetch(`${INVENTORY_URL}/rooms/${encodeURIComponent(roomId)}/availability`, { signal: AbortSignal.timeout(1000) });
+28c28
+<     const reserveResponse = await fetch(`${INVENTORY_URL}/rooms/${encodeURIComponent(roomId)}/reserve`, { method: "POST" });
+---
+>     const reserveResponse = await fetch(`${INVENTORY_URL}/rooms/${encodeURIComponent(roomId)}/reserve`, { method: "POST", signal: AbortSignal.timeout(1000) });
+✔ RES-05a respuesta de reserve perdida: Booking responde 503 y NO reintenta a ciegas el POST no idempotente (312.016088ms)
+ℹ observado: 503 {"error":{"code":"INVENTORY_SERVICE_UNAVAILABLE","message":"No fue posible comunicarse con Inventario"}}; reserve en Inventory: upstreamStatus=200 outcome=dropped-after-upstream
+✖ RES-05b respuesta de reserve perdida: no debe quedar la habitación HELD sin reserva (compensación o reconciliación) (277.072186ms) # KNOWN DEFECT D-05: sin compensación; observado: R101 HELD, 0 reservas y el reintento del cliente da 409
+  AssertionError [ERR_ASSERTION]: inconsistencia: habitación HELD con 0 reservas
+ℹ observado: 1er POST 503; R101 HELD=true; reservas=0; reintento del cliente => 409 ROOM_UNAVAILABLE
+✔ RES-06a doble envío secuencial: no duplica la reserva; el 2º recibe 409 ROOM_UNAVAILABLE (no la reserva original) (270.831094ms)
+ℹ 1º 201 B0001; 2º 409 {"error":{"code":"ROOM_UNAVAILABLE","message":"La habitación no está disponible"}}
+✔ RES-06b timeout del CLIENTE con éxito diferido en servidor: la reserva se crea igualmente y el reintento recibe 409 (resultado ambiguo sin idempotency key) (1075.410195ms)
+ℹ cliente abortó a 401 ms; reserva creada en servidor; reintento => 409 {"error":{"code":"ROOM_UNAVAILABLE","message":"La habitación no está disponible"}}
+✔ RES-01 Inventory lento (300 ms por llamada, < límite del cliente): la reserva completa y su latencia refleja la dependencia (869.777597ms)
+ℹ latencia baseline=39 ms; con +300 ms por llamada=610 ms
+✔ RES-02a Inventory colgado: Booking debería responder 503/504 dentro de un límite acotado (1239.056648ms) # KNOWN DEFECT D-04: fetch sin timeout en booking.js; observado: sin respuesta al cortar el cliente
+ℹ observado: aborted=false status=503 tras 1012 ms (límite del cliente 2000 ms); peticiones colgadas en el proxy=0
+✔ RES-02b Inventory colgado: Booking sigue vivo, no crea reservas ni bloquea la habitación y se recupera al liberarse el cuelgue sin reinicio (282.403964ms)
+ℹ petición colgada: status=503 tras 36 ms (solo terminó al cortarse la conexión)
+✖ RES-02c Booking colgado detrás del gateway: el gateway debería responder 503/504 dentro de un límite acotado (2347.013475ms) # KNOWN DEFECT D-04 (mismo patrón en gateway.js: proxy con fetch sin timeout); observado: sin respuesta al cortar el cliente
+  AssertionError [ERR_ASSERTION]: el gateway no respondió en 2000 ms
+ℹ observado: aborted=true status=- tras 2002 ms (límite 2000 ms)
+✔ RES-03a availability responde 500 JSON: Booking reenvía status y body (passthrough D-09), sin reservar (263.823989ms)
+ℹ observado: 500 {"error":{"code":"INTERNAL_ERROR","message":"fallo inyectado"}}
+✔ RES-03b availability responde 502 no JSON (HTML): Booking responde 503 INVENTORY_SERVICE_UNAVAILABLE, sin reservar (256.85177ms)
+ℹ observado: 503 {"error":{"code":"INVENTORY_SERVICE_UNAVAILABLE","message":"No fue posible comunicarse con Inventario"}}
+✔ RES-03c conexión cortada en availability: 503 rápido, exactamente 1 intento (no hay reintento), sin reservar (252.832736ms)
+ℹ observado: 503 en 21 ms; llamadas availability=1
+✔ RES-03d reserve responde 500 JSON: passthrough del 500, habitación no retenida y sin reserva (266.737209ms)
+✔ RES-03e fallo transitorio (1 corte) y recuperación: el 1er intento da 503, el reintento DEL CLIENTE da 201 (267.528251ms)
+✔ RES-04a Inventory cae y se recupera: 503 rápido durante la caída y 201 tras volver, sin reiniciar Booking (424.53925ms)
+ℹ durante la caída: 503 en 23 ms
+ℹ /health de Booking con Inventory caído: 200 {"service":"booking-api","status":"UP"}
+✔ RES-04b Booking cae detrás del gateway: 503 UPSTREAM_UNAVAILABLE y recuperación sin reiniciar el gateway (539.06238ms)
+ℹ con Booking caído: GET 503, POST 503, /api/health 200 {"service":"reserva360-gateway","status":"UP"} (D-07)
+✖ RES-04c Reinicio aislado de Inventory no debe permitir reservar dos veces la misma habitación (384.261466ms) # KNOWN DEFECT D-18 (candidato, nuevo): estado en memoria; tras reiniciar solo Inventory, R101 vuelve a estar disponible y Booking crea una 2ª reserva
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  201 !== 409
+ℹ tras reiniciar Inventory: 2º POST R101 => 201; reservas CONFIRMED de R101 en Booking = 2
+ℹ tests 16
+ℹ suites 0
+ℹ pass 12
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 4
+ℹ duration_ms 6089.105435
+EXIT CODE m3-fix-timeout: 0
+
+Procesos de servicio vivos al final: 0
+sha256 src/booking.js (real): 85d86cd1a2362cc8b65af4f35e8decd3c81903a2bb67f04fa6f2f9cf15045050

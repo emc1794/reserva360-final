@@ -1,0 +1,2 @@
+$ docker run --rm --user $(id -u):$(id -g) -v $PWD:/repo:ro -w /repo rhysd/actionlint:1.7.12 -no-color .github/workflows/ci.yml
+EXIT_CODE=0

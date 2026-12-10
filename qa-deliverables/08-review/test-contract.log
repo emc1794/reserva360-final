@@ -1,0 +1,100 @@
+$ npm run test:contract   # 2026-12-10T18:52:10-04:00
+
+> reserva360-proyecto-final@1.0.0 test:contract
+> npm run test:contract:consumer && npm run test:contract:provider
+
+
+> reserva360-proyecto-final@1.0.0 test:contract:consumer
+> node --test --test-reporter=spec tests/contract/consumer/
+
+✔ CT-01 + CT-04: reserva feliz — availability 200 (available) y reserve 200 HELD (176.848714ms)
+2026-12-10T22:52:11.016301Z  WARN ThreadId(01) pact_models::pact: Note: Existing pact is an older specification version (V3), and will be upgraded
+✔ CT-02: availability de habitación inexistente -> 404 ROOM_NOT_FOUND (Booking lo reenvía) (153.340325ms)
+2026-12-10T22:52:11.165206Z  WARN ThreadId(01) pact_models::pact: Note: Existing pact is an older specification version (V3), and will be upgraded
+✔ CT-06: availability con available=false -> Booking responde 409 sin llamar a reserve (148.452406ms)
+2026-12-10T22:52:11.318218Z  WARN ThreadId(01) pact_models::pact: Note: Existing pact is an older specification version (V3), and will be upgraded
+✔ CT-03: carrera — disponible al consultar, reserve -> 409 ROOM_UNAVAILABLE (Booking lo reenvía) (153.095138ms)
+2026-12-10T22:52:11.475771Z  WARN ThreadId(01) pact_models::pact: Note: Existing pact is an older specification version (V3), and will be upgraded
+✔ CT-05: reserve de habitación inexistente -> 404 con estructura de error estable (161.701217ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1046.606911
+
+> reserva360-proyecto-final@1.0.0 test:contract:provider
+> node --test --test-reporter=spec tests/contract/provider/
+
+
+Verifying a pact between [1mbooking-api[0m and [1minventory-api[0m
+
+  CT-01 consulta de disponibilidad de una habitación disponible (0s loading, 152ms verification)
+     Given R101 existe y está disponible
+    returns a response which
+      has status code [1m200[0m ([32mOK[0m)
+      includes headers
+        "[1mContent-Type[0m" with value "[1mapplication/json; charset=utf-8[0m" ([32mOK[0m)
+      has a matching body ([32mOK[0m)
+
+  CT-02 consulta de disponibilidad de una habitación inexistente (0s loading, 144ms verification)
+     Given R999 no existe
+    returns a response which
+      has status code [1m404[0m ([32mOK[0m)
+      includes headers
+        "[1mContent-Type[0m" with value "[1mapplication/json; charset=utf-8[0m" ([32mOK[0m)
+      has a matching body ([32mOK[0m)
+
+  CT-03a consulta de disponibilidad previa a una reserva concurrente (0s loading, 151ms verification)
+     Given R102 existe y está disponible
+    returns a response which
+      has status code [1m200[0m ([32mOK[0m)
+      includes headers
+        "[1mContent-Type[0m" with value "[1mapplication/json; charset=utf-8[0m" ([32mOK[0m)
+      has a matching body ([32mOK[0m)
+
+  CT-03 reserva de una habitación ya no disponible (0s loading, 146ms verification)
+     Given R102 fue reservada por otro cliente después de la consulta de disponibilidad
+    returns a response which
+      has status code [1m409[0m ([32mOK[0m)
+      includes headers
+        "[1mContent-Type[0m" with value "[1mapplication/json; charset=utf-8[0m" ([32mOK[0m)
+      has a matching body ([32mOK[0m)
+
+  CT-04 reserva (hold) de una habitación disponible (0s loading, 139ms verification)
+     Given R101 existe y está disponible
+    returns a response which
+      has status code [1m200[0m ([32mOK[0m)
+      includes headers
+        "[1mContent-Type[0m" with value "[1mapplication/json; charset=utf-8[0m" ([32mOK[0m)
+      has a matching body ([32mOK[0m)
+
+  CT-05 reserva de una habitación inexistente (0s loading, 146ms verification)
+     Given R999 no existe
+    returns a response which
+      has status code [1m404[0m ([32mOK[0m)
+      includes headers
+        "[1mContent-Type[0m" with value "[1mapplication/json; charset=utf-8[0m" ([32mOK[0m)
+      has a matching body ([32mOK[0m)
+
+  CT-06 consulta de disponibilidad de una habitación no disponible (0s loading, 144ms verification)
+     Given R103 existe y no está disponible
+    returns a response which
+      has status code [1m200[0m ([32mOK[0m)
+      includes headers
+        "[1mContent-Type[0m" with value "[1mapplication/json; charset=utf-8[0m" ([32mOK[0m)
+      has a matching body ([32mOK[0m)
+
+
+✔ CT-01..CT-06: inventory-api (src/inventory.js real) cumple el pact de booking-api (1168.980038ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1425.990042
+EXIT_CODE=0 DURATION_S=3

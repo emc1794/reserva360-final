@@ -116,8 +116,8 @@ Comportamiento real adicional [VERIFICADO]: hace proxy de **cualquier** subruta 
 | D-01 | El `node` por defecto de la máquina es **v12.22.9** (`typeof fetch === "undefined"`). Booking cae en el `catch` ⇒ **toda reserva devolvería 503**. Hay v20.6.0 disponible en nvm. | VERIFICADO (versión/fetch); efecto sobre Booking deducido del CÓDIGO | Riesgo de entorno crítico: hay que fijar Node 20 en local, CI y README (`.nvmrc`/`engines`) |
 | D-02 | `roomId: ""` pasa la validación ⇒ Inventory devuelve un 404 HTML ⇒ `.json()` lanza ⇒ **503 `INVENTORY_SERVICE_UNAVAILABLE`** en lugar de 400 | VERIFICADO | Defecto funcional: un error del cliente se reporta como caída del servicio (y además llama a Inventory) |
 | D-03 | JSON malformado ⇒ 400 HTML de Express, no el modelo `VALIDATION_ERROR` | VERIFICADO | Inconsistencia del modelo de error |
-| D-04 | `fetch` hacia Inventory **sin timeout**: si Inventory se cuelga (sin caerse), Booking queda bloqueado indefinidamente | CÓDIGO (no ejecutado) | Riesgo de resiliencia y rendimiento; el 503 solo aparece con conexión rechazada |
-| D-05 | Sin compensación: si `reserve` responde 200 pero falla después (p. ej. un body no JSON), la habitación queda `HELD` sin reserva | CÓDIGO | Inconsistencia entre servicios (probabilidad baja) |
+| D-04 | `fetch` **sin timeout** en Booking→Inventory y también en Gateway→servicios: si la dependencia se cuelga (sin caerse), la petición queda bloqueada indefinidamente | **VERIFICADO** 2026-12-10 (RES-02a Booking, RES-02c gateway) | KNOWN DEFECT; resiliencia y rendimiento |
+| D-05 | Sin compensación: si `reserve` se aplica pero su respuesta se pierde, Booking responde 503 y la habitación queda `HELD` sin reserva; el reintento del cliente recibe 409 | **VERIFICADO** 2026-12-10 (RES-05b) | KNOWN DEFECT; inconsistencia entre servicios |
 | D-06 | **XSS almacenado**: `customerName` se interpola con `innerHTML` (`public/app.js:31`); la API acepta `<b>x</b>` | API VERIFICADA; renderizado en el navegador **no verificado** | Seguridad (observación; no es un requisito del enunciado) |
 | D-07 | `/api/health` responde UP aunque Inventory esté caído | VERIFICADO | El healthcheck no sirve como readiness del sistema completo |
 | D-08 | Envelope inconsistente: `/rooms` y `/rooms/:id` usan `{data}`; `availability` y `reserve` no | VERIFICADO | Los contratos deben reflejar la forma real, no la "ideal" |
@@ -130,6 +130,8 @@ Comportamiento real adicional [VERIFICADO]: hace proxy de **cualquier** subruta 
 | D-15 | `dev.js` no espera readiness ni reinicia hijos; si un hijo muere, el resto sigue | CÓDIGO | CI/UI necesitan esperar el health de los 3 puertos |
 | D-16 | Concurrencia: 5 POST simultáneos sobre R102 ⇒ 1×201 + 4×409 y 1 sola reserva | VERIFICADO | Comportamiento correcto hoy (Node es monohilo y `reserve` es atómico); conviene fijarlo con una prueba de regresión |
 | D-17 | `booking.js` e `inventory.js` no exportan `app` y ejecutan `listen` al importarse | CÓDIGO | Las pruebas deben levantar procesos reales (no hace falta Supertest in-process ni refactorizar) |
+| D-18 | Tras un error de reserva (p. ej. 409 porque otro cliente la tomó), la UI no recarga habitaciones: la habitación sigue "Disponible" y seleccionable hasta recargar la página (`public/app.js` solo llama a `loadRooms` tras éxito) | **VERIFICADO** 2026-12-10 (UI known defect D-18) | KNOWN DEFECT (UX/consistencia), registrado a petición del usuario |
+| D-19 | Estado en memoria no coordinado: si se reinicia **solo** Inventory, las habitaciones vuelven a estar disponibles mientras Booking conserva sus reservas ⇒ se puede confirmar una 2ª reserva de la misma habitación | **VERIFICADO** 2026-12-10 (RES-04c) | KNOWN DEFECT; limitación de la arquitectura en memoria (FR-12) |
 
 ---
 

@@ -26,3 +26,27 @@ test("SEC-01 customerName con marcado HTML se muestra como texto, no se interpre
   expect(await reservaPage.page.locator("#qa-xss-probe").count(), "el payload se inyectó como HTML").toBe(0);
   await expect(reservaPage.bookingList).toContainText(payload);
 });
+
+test("D-18 tras un error de reserva la UI refleja que la habitación ya no está disponible", {
+  annotation: [
+    { type: "known-defect", description: "D-18: public/app.js solo recarga habitaciones y reservas tras un éxito; ante un error (p. ej. 409) la habitación sigue mostrándose \"Disponible\" y seleccionable" }
+  ]
+}, async ({ reservaPage, stack }) => {
+  test.fail(true, "KNOWN DEFECT D-18");
+  await expect(reservaPage.roomOption("R101")).toHaveCount(1);
+
+  // Otro cliente reserva R101 por la API después de que la pantalla cargó (mismo setup que UI-06).
+  const other = await fetch(`${stack.booking.url}/bookings`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ customerName: "Otro Cliente", roomId: "R101", nights: 1 })
+  });
+  expect(other.status).toBe(201);
+
+  await reservaPage.book({ customerName: "QA Tester", roomId: "R101", nights: 2 });
+  await expect(reservaPage.message).toHaveText("La habitación no está disponible");
+
+  // Esperado: la pantalla se sincroniza con el estado real tras el error.
+  await expect(reservaPage.availability("R101", "No disponible")).toBeVisible({ timeout: 2000 });
+  await expect(reservaPage.roomOption("R101")).toHaveCount(0, { timeout: 2000 });
+});

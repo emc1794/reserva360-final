@@ -204,3 +204,7 @@ Efectos de la simulación en el árbol de trabajo (sin commit):
 ## 12. README
 
 Se añadió al final de `README.md` una sección **"Pruebas y CI"** con los comandos reales. El contenido existente no se modificó.
+
+## Anexo (2026-12-10) — Gate G8 · Resiliencia añadido
+
+Por decisión del usuario se añadió el job `resilience` (G8) a `.github/workflows/ci.yml`: depende de `validate`, corre en paralelo a `integration`/`contract`, ejecuta `npm run test:resilience` (~7 s; known defects D-04, D-05 y D-19 como `todo`, no cambian el exit code), publica `g8-resilience-logs` con `if: always()` y forma parte de `quality-gates.needs` (check renombrado a "Quality Gates (G1–G5, G8)": actualizar el nombre del required status check en la protección de `main`). Esto resuelve la limitación L-8. Validado con actionlint 1.7.12: 0 errores. Ejecución en GitHub: NOT RUN (sin remoto). Detalle en `qa-deliverables/07-resilience/resilience-report.md` §7.

@@ -393,10 +393,13 @@ Decisión del usuario: los defectos reales **no se corrigen** en la app; cada un
 |---|---|---|---|---|
 | D-02 `roomId:""` → 503 | S3 | INT-07 | 400 `VALIDATION_ERROR` sin llamar a Inventory vs 503 `INVENTORY_SERVICE_UNAVAILABLE` (VERIFICADO) | Integración |
 | D-03 JSON malformado → 400 HTML | S4 | INT-08 | 400 con `{error:{code,message}}` vs página HTML de Express (VERIFICADO) | Integración |
-| D-04 sin timeout hacia Inventory | S2 | RES-01 | Respuesta controlada (p. ej. 503/504) en un tiempo acotado vs petición colgada (CÓDIGO; a confirmar al ejecutar) | Resiliencia |
-| D-06 XSS por `innerHTML` | S2 | SEC-01 | `customerName` mostrado como texto vs interpretado como HTML (render en navegador **no verificado** aún) | UI |
+| D-04 sin timeout (Booking→Inventory y Gateway→servicios) | S2 | RES-02a, RES-02c | Respuesta controlada (p. ej. 503/504) en un tiempo acotado vs petición colgada (VERIFICADO 2026-12-10) | Resiliencia |
+| D-05 sin compensación tras `reserve` aplicado | S2 | RES-05b | Habitación liberada o reconciliada vs `HELD` sin reserva y reintento con 409 (VERIFICADO; añadido 2026-12-10 por decisión del usuario) | Resiliencia |
+| D-06 XSS por `innerHTML` | S2 | SEC-01 | `customerName` mostrado como texto vs interpretado como HTML (VERIFICADO en navegador por SEC-01, 2026-12-10) | UI |
 | D-07 `/api/health` UP con upstream caído | S3 | INT-09 | Health que refleja upstreams vs `UP` siempre (VERIFICADO) | Integración |
 | D-13 reserve expuesto en el gateway | S2 | SEC-02 | La UI pública no debería poder bloquear habitaciones sin reserva vs `POST /api/inventory/rooms/:id/reserve` accesible (CÓDIGO + README) | Integración/API vía gateway |
+| D-18 UI no se refresca tras un error de reserva | S3 | `tests/ui/known-defects.spec.js` (D-18) | Habitación mostrada "No disponible" y fuera del select vs sigue "Disponible" (VERIFICADO; añadido 2026-12-10) | UI |
+| D-19 reinicio aislado de Inventory ⇒ doble reserva | S3 | RES-04c | 409 y una sola reserva vs 2ª reserva confirmada (VERIFICADO; limitación de la arquitectura en memoria; añadido 2026-12-10) | Resiliencia |
 
 Las pruebas de known defects cuentan en las métricas (§9) en una categoría propia y aparecen en el informe final con su ID.
 

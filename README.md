@@ -87,7 +87,8 @@ npm run test:integration          # integración Booking ↔ Inventory (node:tes
 npm run test:contract             # contrato Pact: consumer (genera pacts/) y provider (verifica)
 npx playwright install chromium   # una vez
 npm run test:ui                   # UI/E2E con Playwright (Chromium)
+npm run test:resilience           # resiliencia: fallos inyectados en local (timeouts, errores, recuperación)
 npm run perf:smoke                # k6 smoke (1 min); también perf:load, perf:stress, perf:spike, perf:soak
 ```
 
-Pipeline: `.github/workflows/ci.yml` (GitHub Actions) se ejecuta en `pull_request` y `push` a `main` y con `workflow_dispatch`, y aplica los Quality Gates G1–G5. Detalle en `qa-deliverables/06-cicd/cicd-report.md`.
+Pipeline: `.github/workflows/ci.yml` (GitHub Actions) se ejecuta en `pull_request` y `push` a `main` y con `workflow_dispatch`, y aplica los Quality Gates G1–G5 y G8 (resiliencia). Detalle en `qa-deliverables/06-cicd/cicd-report.md`.

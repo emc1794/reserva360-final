@@ -1,0 +1,7 @@
+test:integration rc=0
+test:contract rc=0
+test:ui rc=0
+test:resilience rc=0
+perf:smoke rc=0
+actionlint rc=0
+DONE

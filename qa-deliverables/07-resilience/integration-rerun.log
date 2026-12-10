@@ -1,0 +1,109 @@
+# npm run test:integration tras añadir tests/resilience (2026-12-10T18:42:50-04:00)
+
+> reserva360-proyecto-final@1.0.0 test:integration
+> node --test --test-reporter=spec tests/integration/
+
+✔ INT-01 reserva exitosa: Booking consulta y reserva en Inventory y persiste la reserva (321.400973ms)
+✔ INT-02 habitación no disponible: 409 ROOM_UNAVAILABLE sin reservar ni crear booking (266.863807ms)
+✔ INT-03 habitación inexistente: 404 ROOM_NOT_FOUND reenviado desde Inventory, sin reserva (262.809327ms)
+▶ INT-04 datos inválidos: 400 VALIDATION_ERROR y 0 llamadas a Inventory
+  ✔ nights:0 (7.499042ms)
+  ✔ nights:31 (4.138118ms)
+  ✔ nights:2.5 (2.045866ms)
+  ✔ nights:"2" (string) (2.326704ms)
+  ✔ sin nights (2.236715ms)
+  ✔ customerName:"   " (2.427314ms)
+  ✔ customerName numérico (2.64816ms)
+  ✔ sin roomId (2.76473ms)
+  ✔ roomId numérico (2.875699ms)
+  ✔ body vacío {} (2.492778ms)
+▶ INT-04 datos inválidos: 400 VALIDATION_ERROR y 0 llamadas a Inventory (267.25788ms)
+
+▶ INT-05 Inventory no disponible: 503 INVENTORY_SERVICE_UNAVAILABLE y sin reservas
+  ✔ INT-05a INVENTORY_URL apunta a un puerto cerrado (135.097052ms)
+  ✔ INT-05b Inventory se detiene tras arrancar (Booking sigue vivo) (252.673856ms)
+▶ INT-05 Inventory no disponible: 503 INVENTORY_SERVICE_UNAVAILABLE y sin reservas (388.492448ms)
+
+✔ INT-06 doble intento concurrente sobre R102: exactamente 1x201 y 4x409 (352.703212ms)
+ℹ POST reserve observados: 5 de 5; statuses=200,409,409,409,409 (los 409 que no llegan a reserve los genera Booking tras availability=false; los que llegan los reenvía desde Inventory)
+✖ INT-07 roomId vacío debe dar 400 VALIDATION_ERROR sin llamar a Inventory (326.55729ms) # KNOWN DEFECT D-02: observado 503 INVENTORY_SERVICE_UNAVAILABLE
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  503 !== 400
+  
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 503,
+    expected: 400,
+    operator: 'strictEqual'
+  }
+
+ℹ observado: 503 {"error":{"code":"INVENTORY_SERVICE_UNAVAILABLE","message":"No fue posible comunicarse con Inventario"}}; llamadas a Inventory: ["GET /rooms//availability"]
+✖ INT-08 JSON malformado debe dar 400 con el modelo de error {error:{code:VALIDATION_ERROR}} (251.690594ms) # KNOWN DEFECT D-03: observado 400 con página HTML de Express
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /application\/json/. Input:
+  
+  'text/html; charset=utf-8'
+  
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'text/html; charset=utf-8',
+    expected: /application\/json/,
+    operator: 'match'
+  }
+
+ℹ observado: 400 content-type=text/html; charset=utf-8 body[0..80]="<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error</tit"
+✖ INT-09 /api/health del gateway debe reflejar la caída de Inventory (365.225601ms) # KNOWN DEFECT D-07: observado 200 status UP con Inventory detenido
+  AssertionError [ERR_ASSERTION]: el health no debe ser UP con Inventory caído
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: true,
+    expected: false,
+    operator: 'strictEqual'
+  }
+
+ℹ observado /api/health: 200 {"service":"reserva360-gateway","status":"UP"}
+ℹ tests 21
+ℹ suites 0
+ℹ pass 18
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 3
+ℹ duration_ms 1901.25845
+
+✖ failing tests:
+
+✖ INT-07 roomId vacío debe dar 400 VALIDATION_ERROR sin llamar a Inventory (326.55729ms) # KNOWN DEFECT D-02: observado 503 INVENTORY_SERVICE_UNAVAILABLE
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  503 !== 400
+  
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 503,
+    expected: 400,
+    operator: 'strictEqual'
+  }
+
+✖ INT-08 JSON malformado debe dar 400 con el modelo de error {error:{code:VALIDATION_ERROR}} (251.690594ms) # KNOWN DEFECT D-03: observado 400 con página HTML de Express
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /application\/json/. Input:
+  
+  'text/html; charset=utf-8'
+  
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'text/html; charset=utf-8',
+    expected: /application\/json/,
+    operator: 'match'
+  }
+
+✖ INT-09 /api/health del gateway debe reflejar la caída de Inventory (365.225601ms) # KNOWN DEFECT D-07: observado 200 status UP con Inventory detenido
+  AssertionError [ERR_ASSERTION]: el health no debe ser UP con Inventory caído
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: true,
+    expected: false,
+    operator: 'strictEqual'
+  }
+EXIT CODE: 0
+Procesos de servicio vivos: 0

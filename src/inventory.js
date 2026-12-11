@@ -25,7 +25,7 @@ app.post("/rooms/:id/reserve", (req, res) => {
   if (!room) return res.status(404).json({ error: { code: "ROOM_NOT_FOUND", message: "Habitación no encontrada" } });
   if (!room.available) return res.status(409).json({ error: { code: "ROOM_UNAVAILABLE", message: "La habitación no está disponible" } });
   room.available = false;
-  res.status(200).json({ roomId: room.id, reserved: true, status: "HELD" });
+  res.status(200).json({ roomId: room.id, reserved: true, status: "RESERVED" });
 });
 
 const port = Number(process.env.INVENTORY_PORT || 4001);

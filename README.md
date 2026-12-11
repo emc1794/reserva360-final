@@ -1,6 +1,6 @@
 # Reserva360 – Aplicación base del proyecto final
 
-Aplicación académica funcional. El alumnado debe diseñar e implementar la estrategia y las suites de pruebas; no se incluyen pruebas automatizadas ni pipeline CI/CD.
+Aplicación académica funcional. La aplicación base se entregó sin pruebas ni pipeline. Este repositorio añade la estrategia de QA, las suites automatizadas (integración, contrato Pact, UI Playwright, resiliencia y rendimiento k6) y un pipeline de GitHub Actions con Quality Gates. Ver [Pruebas y CI](#pruebas-y-ci) y [Entregables QA](#entregables-qa).
 
 ## Arquitectura
 - Frontend + Gateway: `http://localhost:3000`
@@ -92,3 +92,20 @@ npm run perf:smoke                # k6 smoke (1 min); también perf:load, perf:s
 ```
 
 Pipeline: `.github/workflows/ci.yml` (GitHub Actions) se ejecuta en `pull_request` y `push` a `main` y con `workflow_dispatch`, y aplica los Quality Gates G1–G5 y G8 (resiliencia). Detalle en `qa-deliverables/06-cicd/cicd-report.md`.
+
+## Entregables QA
+| Entregable | Ubicación |
+|---|---|
+| Análisis del enunciado, inventario de APIs y defectos (D-01..D-19) | [`qa-deliverables/00-intake/assignment-analysis.md`](qa-deliverables/00-intake/assignment-analysis.md) |
+| Matriz de trazabilidad (requisito → riesgo → prueba → gate → estado) | [`qa-deliverables/00-intake/traceability-matrix.md`](qa-deliverables/00-intake/traceability-matrix.md) |
+| Test Strategy (enunciado §5.1) | [`qa-deliverables/01-strategy/test-strategy.md`](qa-deliverables/01-strategy/test-strategy.md) |
+| Pruebas de integración | [`qa-deliverables/02-integration/integration-report.md`](qa-deliverables/02-integration/integration-report.md) · `tests/integration/` |
+| Pruebas de contrato (Pact) | [`qa-deliverables/03-contract/contract-report.md`](qa-deliverables/03-contract/contract-report.md) · `tests/contract/` · `pacts/` |
+| Pruebas UI/E2E (Playwright) | [`qa-deliverables/04-ui/ui-report.md`](qa-deliverables/04-ui/ui-report.md) · `tests/ui/` |
+| Rendimiento (k6): scripts, resultados y análisis | [`qa-deliverables/05-performance/performance-report.md`](qa-deliverables/05-performance/performance-report.md) · `performance/` |
+| CI/CD, Quality Gates y evidencia de runs verde y rojo | [`qa-deliverables/06-cicd/cicd-report.md`](qa-deliverables/06-cicd/cicd-report.md) · `qa-deliverables/06-cicd/evidence/` |
+| Resiliencia | [`qa-deliverables/07-resilience/resilience-report.md`](qa-deliverables/07-resilience/resilience-report.md) · `tests/resilience/` |
+| Auditoría final y estado de cobertura | [`qa-deliverables/FINAL-REPORT.md`](qa-deliverables/FINAL-REPORT.md) |
+| Presentación / demostración técnica | Responsabilidad del equipo (no automatizable) |
+
+Los defectos reales de la aplicación no se corrigieron: se documentan como **known defects** con una prueba que afirma el comportamiento esperado y no bloquea el pipeline (ver la estrategia §8.3).

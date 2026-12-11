@@ -38,7 +38,7 @@ No se modificaron `public/`, `src/` ni `tests/support/`. No se creó `.github/`.
 
 **`bookingPosts`.** Registra con `page.on('request')` cada `POST /api/bookings/bookings` que emite el navegador. Sirve para afirmar que una petición se envió o no se envió.
 
-**POM (`ReservaPage`).** Se introdujo porque 11 de los 13 tests repiten los mismos locators y la acción "rellenar y confirmar". Contiene solo locators y acciones; las aserciones están en los specs.
+**POM (`ReservaPage`).** Se introdujo porque 11 de las 13 pruebas iniciales repiten los mismos locators y la acción "rellenar y confirmar". Contiene solo locators y acciones; las aserciones están en los specs.
 
 ## 4. Locators
 
@@ -83,6 +83,7 @@ Estos tests no repiten aserciones de API: no se comprueban status ni cuerpos de 
 | Estabilidad 2/3 | `npm run test:ui` | 13 passed (3.3 s) | 0 |
 | Estabilidad 3/3 | `npm run test:ui` | 13 passed (3.6 s) | 0 |
 | Headed (diagnóstico) | `npm run test:ui:headed` | 13 passed (10.4 s, 1 worker, DISPLAY=:0) | 0 |
+| Tras añadir D-18 (2026-12-10) | `npm run test:ui` | **14 passed** (12 en verde + SEC-01 y D-18 como fallo esperado), 3.7 s; log en `04-ui/ui-run.log` | 0 |
 | Regresión (§7) | UI mutada | 11 passed, **2 failed** (UI-02, UI-05) | **1** |
 
 - Flaky = 0 en 3 ejecuciones consecutivas. Se cumple el criterio de §5.4 para declarar la suite estable.

@@ -118,7 +118,7 @@ Comportamiento real adicional [VERIFICADO]: hace proxy de **cualquier** subruta 
 | D-03 | JSON malformado ⇒ 400 HTML de Express, no el modelo `VALIDATION_ERROR` | VERIFICADO | Inconsistencia del modelo de error |
 | D-04 | `fetch` **sin timeout** en Booking→Inventory y también en Gateway→servicios: si la dependencia se cuelga (sin caerse), la petición queda bloqueada indefinidamente | **VERIFICADO** 2026-12-10 (RES-02a Booking, RES-02c gateway) | KNOWN DEFECT; resiliencia y rendimiento |
 | D-05 | Sin compensación: si `reserve` se aplica pero su respuesta se pierde, Booking responde 503 y la habitación queda `HELD` sin reserva; el reintento del cliente recibe 409 | **VERIFICADO** 2026-12-10 (RES-05b) | KNOWN DEFECT; inconsistencia entre servicios |
-| D-06 | **XSS almacenado**: `customerName` se interpola con `innerHTML` (`public/app.js:31`); la API acepta `<b>x</b>` | API VERIFICADA; renderizado en el navegador **no verificado** | Seguridad (observación; no es un requisito del enunciado) |
+| D-06 | **XSS almacenado**: `customerName` se interpola con `innerHTML` (`public/app.js:31`); la API acepta `<b>x</b>` | **VERIFICADO** en API y en navegador (SEC-01, Playwright, 2026-12-10) | Seguridad (observación; no es un requisito del enunciado) |
 | D-07 | `/api/health` responde UP aunque Inventory esté caído | VERIFICADO | El healthcheck no sirve como readiness del sistema completo |
 | D-08 | Envelope inconsistente: `/rooms` y `/rooms/:id` usan `{data}`; `availability` y `reserve` no | VERIFICADO | Los contratos deben reflejar la forma real, no la "ideal" |
 | D-09 | Booking reenvía status y body de Inventory tal cual (passthrough) | CÓDIGO + VERIFICADO (404) | Acoplamiento: cualquier error del proveedor llega al cliente; es justo lo que deben fijar los contratos |
@@ -126,7 +126,7 @@ Comportamiento real adicional [VERIFICADO]: hace proxy de **cualquier** subruta 
 | D-11 | No hay endpoint de reset/release; solo 2 habitaciones reservables ⇒ tras 2 reservas todo da 409 | VERIFICADO | Aislamiento por reinicio de procesos/puertos; el flujo de reserva en k6 generará sobre todo 409 (ver Q-04) |
 | D-12 | El enunciado dice "el frontend llama a Booking API"; en realidad va a través del gateway | CÓDIGO | Solo documental |
 | D-13 | El gateway expone públicamente `POST /api/inventory/rooms/:id/reserve`: se puede bloquear una habitación sin crear reserva | CÓDIGO + README | Riesgo de integridad y seguridad (observación) |
-| D-14 | Repositorio git **sin commits ni remoto**; no existe `.github/`; no hay scripts de test; `.idea/` no está en `.gitignore`; `.gitignore` ignora `artifacts/` y `.claude` | VERIFICADO | El CI requiere un repositorio en GitHub (Q-01); evitar `artifacts/` como carpeta de reportes versionados |
+| D-14 | **RESUELTO 2026-12-10** (repo con commits y remoto `origin/main`, `.github/` y scripts de test creados). Estado inicial: repositorio git **sin commits ni remoto**; no existe `.github/`; no hay scripts de test; `.idea/` no está en `.gitignore`; `.gitignore` ignora `artifacts/` y `.claude` | VERIFICADO | El CI requiere un repositorio en GitHub (Q-01); evitar `artifacts/` como carpeta de reportes versionados |
 | D-15 | `dev.js` no espera readiness ni reinicia hijos; si un hijo muere, el resto sigue | CÓDIGO | CI/UI necesitan esperar el health de los 3 puertos |
 | D-16 | Concurrencia: 5 POST simultáneos sobre R102 ⇒ 1×201 + 4×409 y 1 sola reserva | VERIFICADO | Comportamiento correcto hoy (Node es monohilo y `reserve` es atómico); conviene fijarlo con una prueba de regresión |
 | D-17 | `booking.js` e `inventory.js` no exportan `app` y ejecutan `listen` al importarse | CÓDIGO | Las pruebas deben levantar procesos reales (no hace falta Supertest in-process ni refactorizar) |
@@ -168,12 +168,13 @@ Supuestos (se aplican si no se indica lo contrario):
 - A-3 Herramientas propuestas: `node:test` o Jest + `fetch` nativo (integración), Pact JS (contrato), `@playwright/test` (UI), k6 (rendimiento) y GitHub Actions.
 
 **OPEN QUESTIONS**
-- Q-01 ¿Hay un repositorio remoto en GitHub? ¿Me autorizas a hacer commits y push? (Sin un remoto no se pueden generar las ejecuciones del pipeline que se exigen como evidencia.)
+- Q-01 **RESUELTA**: el usuario creó el remoto e hizo commit y push; runs de GitHub Actions #2 (verde) y #3 (rojo intencional) en `06-cicd/evidence/`.
 - Q-02 Herramienta de contratos: ¿**Pact** (recomendado: consumer-driven, verificación del proveedor separada) u OpenAPI + JSON Schema?
 - Q-03 Ante defectos reales (D-02, D-03), ¿preferís pruebas que fallen (y por tanto bloqueen el pipeline) o pruebas marcadas como "known defect" con un ticket documentado? ¿Se permite corregir la app?
 - Q-04 k6 y el flujo de reserva: con solo 2 habitaciones, ¿aceptáis tratar el 409 como respuesta esperada (`expectedStatuses`) en la contención, o preferís un escenario de reserva acotado que reinicie el inventario entre iteraciones o runs?
 - Q-05 ¿El despliegue a un ambiente de demo está dentro del alcance? Es opcional y requiere destino y aprobación.
-- Q-06 ¿Podemos añadir `.nvmrc` (Node 20) y devDependencies de test a `package.json`?
+- Q-06 **Parcial**: devDependencies (Pact 16.4.0, Playwright 1.66.0) y scripts añadidos con aprobación; `.nvmrc` pendiente.
+- Q-07..Q-09 y el riesgo R-11 se añadieron en la estrategia (`01-strategy/test-strategy.md` §4 y §10.2). Estado de todas las preguntas: `FINAL-REPORT.md` §7.
 
 ---
 

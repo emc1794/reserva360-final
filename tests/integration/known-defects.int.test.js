@@ -80,3 +80,24 @@ test("INT-09 /api/health del gateway debe reflejar la caída de Inventory",
     const reportsUp = health.status === 200 && health.body?.status === "UP";
     assert.equal(reportsUp, false, "el health no debe ser UP con Inventory caído");
   });
+
+test("SEC-02 el gateway público no debe permitir bloquear una habitación sin crear una reserva",
+  { todo: "KNOWN DEFECT D-13: observado POST /api/inventory/rooms/:id/reserve accesible vía gateway (200 HELD) sin reserva" },
+  async t => {
+    const stack = await freshStack(t, { withSpy: false, withGateway: true });
+
+    // Precondición (estado real de partida): R101 disponible y sin reservas.
+    const before = await http(`${stack.gateway.url}/api/inventory/rooms/R101/availability`);
+    assert.equal(before.status, 200);
+    assert.equal(before.body?.available, true);
+
+    // Un cliente del navegador llama directamente al endpoint interno de Inventory a través del gateway.
+    const direct = await http(`${stack.gateway.url}/api/inventory/rooms/R101/reserve`, { method: "POST", json: {} });
+    const after = await http(`${stack.gateway.url}/api/inventory/rooms/R101/availability`);
+    const bookings = await http(`${stack.gateway.url}/api/bookings/bookings`);
+    t.diagnostic(`observado: reserve vía gateway → ${direct.status} ${direct.text}; R101 available=${after.body?.available}; reservas=${bookings.body?.data?.length}`);
+
+    // Esperado (falla hoy por D-13): el gateway no expone la operación interna y R101 sigue disponible.
+    assert.ok(direct.status >= 400, `el gateway no debería aceptar el reserve directo (status ${direct.status})`);
+    assert.equal(after.body?.available, true, "R101 no debe quedar bloqueada sin reserva");
+  });

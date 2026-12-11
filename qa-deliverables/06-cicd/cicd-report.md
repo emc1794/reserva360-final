@@ -8,7 +8,7 @@
 | Validación estática | actionlint 1.7.12 + shellcheck 0.11.0 (Docker, repo montado en solo lectura): **0 errores** · `yaml.safe_load`: OK ([`local-run/actionlint.log`](local-run/actionlint.log)) |
 | Simulación local de los jobs | **PASS** en todos los pasos con Node 20.6.0 y k6 v2.4.0 ([`local-run/results.txt`](local-run/results.txt), logs en [`local-run/ci-logs/`](local-run/ci-logs/)) |
 | Comprobaciones negativas | Un fallo real hace fallar el gate; un pact que deriva hace fallar G3; el job agregador falla si algún gate no está en verde ([`local-run/negative-checks.log`](local-run/negative-checks.log)) |
-| **Ejecución en GitHub** | **NOT RUN.** El repositorio no tiene commits ni remoto (D-14, Q-01 abierta). No se ha hecho commit, push ni deploy |
+| **Ejecución en GitHub** | **Ejecutado por el usuario** (2026-12-10): run #2 Success en `main` y run #3 Failure intencional en PR #1 (G3), con el merge bloqueado por el check requerido. Ver anexos al final y `evidence/`. Sin deploy |
 
 ---
 
@@ -29,10 +29,11 @@
                     ┌──────────────────────┐
  PR / push / manual │ validate  (G1)       │ npm ci · node --check · npm start + 3 health UP
                     └─────────┬────────────┘
-                 ┌────────────┴─────────────┐
-        ┌────────▼─────────┐      ┌─────────▼──────────┐
-        │ integration (G2) │      │ contract (G3)      │ consumer → provider → pacts/ == commit
-        └────────┬─────────┘      └─────────┬──────────┘
+                 ┌────────────┴─────────────┬──────────────────────────┐
+        ┌────────▼─────────┐      ┌─────────▼──────────┐   ┌───────────▼──────────┐
+        │ integration (G2) │      │ contract (G3)      │   │ resilience (G8)      │ test:resilience
+        └────────┬─────────┘      └─────────┬──────────┘   └───────────┬──────────┘
+                 │                          │          (va directo a quality-gates)
                  └────────────┬─────────────┘
                     ┌─────────▼────────────┐
                     │ ui (G4)              │ playwright install --with-deps chromium · test:ui
@@ -43,7 +44,7 @@
      ┌──────────────────▼───┐    ┌─────▼──────────────────────────────────────────────┐
      │ quality-gates        │    │ perf-extended (solo push a main: load;             │
      │ if: always()         │    │  workflow_dispatch: load|stress|spike|soak|none)   │
-     │ falla si G1–G5 ≠ ok  │    └────────────────────────────────────────────────────┘
+     │ falla si G1–G5/G8≠ok │    └────────────────────────────────────────────────────┘
      └──────────────────────┘
      (G7 deploy: NO implementado, ver §7)
 ```
@@ -53,9 +54,10 @@
 | `validate` | — | 10 min | `npm ci`; `node --check src/*.js public/app.js`; `npm start` en segundo plano con `setsid` + sondeo de `:4001/health`, `:4002/health` y `:3000/api/health` (30 s cada uno); parada del grupo de procesos con `trap` | G1 | ~1 min |
 | `integration` | validate | 10 min | `npm run test:integration` | G2 | ~1 min |
 | `contract` | validate | 10 min | `npm run test:contract:consumer` → `npm run test:contract:provider` → `git status --porcelain -- pacts/` vacío | G3 | ~1 min |
+| `resilience` | validate | 5 min | `npm run test:resilience` | G8 | ~30 s |
 | `ui` | integration, contract | 20 min | `npx playwright install --with-deps chromium`; `npm run test:ui` | G4 | ~2–3 min |
 | `perf-smoke` | ui | 10 min | `grafana/setup-k6-action` (k6 2.4.0); `npm run perf:smoke` | G5 | ~2 min |
-| `quality-gates` | validate, integration, contract, ui, perf-smoke (`if: always()`) | 5 min | `jq` sobre `toJSON(needs)`: falla si algún resultado ≠ `success` (también `skipped` o `cancelled`) | Agregado G1–G5 | segundos |
+| `quality-gates` | validate, integration, contract, ui, perf-smoke, resilience (`if: always()`) | 5 min | `jq` sobre `toJSON(needs)`: falla si algún resultado ≠ `success` (también `skipped` o `cancelled`) | Agregado G1–G5, G8 | segundos |
 | `perf-extended` | perf-smoke | 40 min | `npm run perf:load` (push) o `npm run perf:<input>` (dispatch) | Señal post-merge (§4) | load ~7,5 min · stress ~9 · spike ~4,5 · soak ~16 |
 
 \* Estimación a partir de los tiempos locales (`local-run/results.txt`) más la instalación en un runner limpio. No se ha medido en GitHub.
@@ -100,13 +102,14 @@ Justificación (estrategia §8.5):
 | Gate | Implementación en `ci.yml` | Falla cuando | Known defects |
 |---|---|---|---|
 | **G1** Build y entorno | Job `validate`: setup-node 20.6.0, `npm ci`, `node --check`, `npm start` + 3 health `"status":"UP"` | Lockfile inválido, error de sintaxis, servicio que no arranca o no responde en 30 s (D-01 y D-15 cubiertos) | — |
-| **G2** Integración | Job `integration`: exit code de `npm run test:integration` | Cualquier test no-`todo` falla (demostrado: N1 → exit 1) | INT-07/08/09 son `{ todo: 'KNOWN DEFECT D-xx' }`: se ejecutan, salen en el log y la summary como `todo` y no cambian el exit code |
+| **G2** Integración | Job `integration`: exit code de `npm run test:integration` | Cualquier test no-`todo` falla (demostrado: N1 → exit 1) | INT-07/08/09 y SEC-02 son `{ todo: 'KNOWN DEFECT D-xx' }`: se ejecutan, salen en el log y la summary como `todo` y no cambian el exit code |
 | **G3** Contrato | Job `contract`: consumer y provider por separado + comprobación de que `pacts/` coincide con el commit | Falla el consumer, falla la verificación del provider, o el pact regenerado difiere del versionado o aparece un pact nuevo sin versionar (demostrado: N2) | — |
 | **G4** UI | Job `ui`: exit code de `npm run test:ui` con `CI=true` (1 reintento, `forbidOnly`) | Algún test falla tras 1 reintento o se ha dejado un `test.only` | SEC-01 (D-06, `tests/ui/known-defects.spec.js`) con `test.fail()`: si "fallan como se espera", pasan. Si el defecto se corrige, el test **falla** y obliga a quitar la marca (política §8.3) |
 | **G5** Rendimiento smoke | Job `perf-smoke`: exit code propagado por `run-local.js` (0 / 99 / 107 / 108 / 2) | Threshold incumplido (99), stack no fresco (107/108) o k6 ausente (2) | — |
+| **G8** Resiliencia | Job `resilience`: exit code de `npm run test:resilience` | Cualquier test no-`todo` falla | RES-02a/02c (D-04), RES-05b (D-05), RES-04c (D-19) como `todo` |
 | **G6** Evidencias | `actions/upload-artifact` con `if: always()` en todos los jobs que ejecutan suites (§6) | — (no es bloqueante; garantiza el diagnóstico de los runs rojos) | — |
 | **G7** Deploy | **No implementado** (Q-05). El job `quality-gates` es el punto de enganche (§7) | — | — |
-| Agregado | Job `quality-gates` (`if: always()`): un solo check que se puede marcar como *required* en la protección de `main` | Algún job G1–G5 no es `success`, incluido `skipped` porque falló uno anterior (demostrado: N3) | — |
+| Agregado | Job `quality-gates` (`if: always()`): un solo check que se puede marcar como *required* en la protección de `main` | Algún job G1–G5 o G8 no es `success`, incluido `skipped` porque falló uno anterior (demostrado: N3) | — |
 
 Cumplimiento de la prohibición §8.6: el workflow no tiene `continue-on-error`, ni `|| true`, ni pasos que solo impriman. Lo comprueba `grep -nE 'continue-on-error|\|\| *true' .github/workflows/ci.yml`, que solo encuentra la línea 12, el comentario de cabecera que enuncia la prohibición; ningún step los usa. No hace falta un job separado de known defects, porque cada suite ya los aísla con su propio mecanismo y el exit code sigue reflejando los fallos reales.
 
@@ -162,7 +165,7 @@ Entorno: Linux 6.8.0 x86_64, Node v20.6.0 / npm 9.8.1, k6 v2.4.0, Chromium 1259 
 | `npm run test:contract:provider` (G3) | PASS | 0 | 2 s | 1/1 (verificación del pact) |
 | Pact determinista (G3) | PASS | 0 | — | sha256 de `pacts/…json` idéntico antes y después de regenerar. Equivale localmente al check de `git status` (el repo no tiene commits) |
 | `npm run test:contract` (agregado) | PASS | 0 | 3 s | consumer && provider |
-| `npm run test:ui` con `CI=true` (G4) | PASS | 0 | 6 s | 13 passed (incluye los known defects con `test.fail`) |
+| `npm run test:ui` con `CI=true` (G4) | PASS | 0 | 6 s | 13 passed (incluye los known defects con `test.fail`); 14 tras añadir D-18 (ver `04-ui/ui-run.log`) |
 | `npm run perf:smoke` (G5) | PASS | 0 | 62 s | 52 requests, `http_req_failed` 0,00 %, checks 100 %, todos los thresholds PASS |
 
 Comprobaciones negativas ([`local-run/negative-checks.log`](local-run/negative-checks.log)):
@@ -180,11 +183,11 @@ Efectos de la simulación en el árbol de trabajo (sin commit):
 - `playwright-report/` y `test-results/` regenerados (están en `.gitignore`).
 - **`performance/results/smoke/` se sobrescribió** con la ejecución de esta simulación (2026-12-10T22:27Z, exit 0, thresholds PASS). `perf:smoke` siempre escribe ahí. Los números pueden diferir ligeramente de los que cita `performance-report.md` para el smoke original. Si el especialista de rendimiento necesita la ejecución anterior exacta, hay que regenerarla o tomar estos valores. No se tocaron otros escenarios ni ficheros de `performance/`.
 
-## 10. Cómo ejecutarlo en GitHub (pasos para el usuario; nada de esto se ha hecho)
+## 10. Cómo ejecutarlo en GitHub (pasos para el usuario; **hechos por el usuario el 2026-12-10**, ver anexos)
 
 1. **Repositorio:** crear un repo en GitHub y, en local, `git add` + `git commit` incluyendo `.github/`, `pacts/`, `package-lock.json`, `tests/` y `performance/`. Revisar antes que `.idea/` no entre (no está en `.gitignore`, D-14). Renombrar la rama a `main` (hoy es `master`; los triggers apuntan a `main`): `git branch -M main`, luego `git remote add origin …` y `git push -u origin main`.
 2. **Ver el run:** pestaña *Actions* → workflow "CI" → run del push. En `main` se ejecuta también `perf-extended` (load, ~7,5 min). Descargar los artifacts desde la página del run (evidencia de DEL-06 y del run verde de DEL-08).
-3. **Protección de `main`:** Settings → Branches (o Rulesets) → exigir PR y marcar como *required status check* **"Quality Gates (G1–G5)"**. Así un gate rojo bloquea el merge.
+3. **Protección de `main`:** Settings → Branches (o Rulesets) → exigir PR y marcar como *required status check* **"Quality Gates (G1–G5, G8)"**. Así un gate rojo bloquea el merge.
 4. **Run rojo de evidencia (DEL-08):** crear una rama, p. ej. `demo/failing-gate`, con un cambio que rompa una aserción (por ejemplo, cambiar en un test de integración el `status` esperado `"CONFIRMED"` por `"PENDING"`, o romper el contrato cambiando `"HELD"` en `src/inventory.js`). Abrir un PR a `main` y capturar G2/G3 en rojo, `ui`/`perf-smoke` en *skipped*, `quality-gates` en rojo, el merge bloqueado y los artifacts con el log del fallo. Cerrar el PR **sin** mergear. Alternativa para el gate de rendimiento: lanzar en esa rama el smoke con `REQUEST_TIMEOUT=1ms` (exit 99), lo que requiere un cambio temporal en el step.
 5. **Pruebas bajo demanda:** *Actions* → "CI" → *Run workflow* → elegir `perf_scenario` (`stress`, `spike`, `soak`, `load` o `none`).
 
@@ -192,14 +195,14 @@ Efectos de la simulación en el árbol de trabajo (sin commit):
 
 | # | Limitación / pregunta | Impacto | Propuesta |
 |---|---|---|---|
-| L-1 | **Workflow NOT RUN en GitHub** (Q-01) | No hay evidencia remota de DEL-06/DEL-08. La sintaxis y los comandos están validados en local; las acciones se comprobaron de forma estática | Seguir §10 |
+| L-1 | ~~Workflow NOT RUN en GitHub~~ **Resuelta**: runs #2 y #3 (anexo DEL-08) | No hay evidencia remota de DEL-06/DEL-08. La sintaxis y los comandos están validados en local; las acciones se comprobaron de forma estática | Seguir §10 |
 | L-2 | Node 20.6.0 fijado y Node 20 ya EOL | Sin parches de seguridad del runtime; sin JUnit de `node:test` | PR aparte: Node 22 + Pact 17.x (+ reporter junit con un script nuevo y verificado) |
 | L-3 | Sin JUnit para integración y contrato (Q-09) | GitHub no muestra los tests de `node:test` como anotaciones | Logs spec como artifact + resumen en la job summary |
 | L-4 | Rendimiento en runners compartidos de GitHub | Latencias con ruido. Los thresholds del smoke son holgados (p95 < 800 ms), así que el riesgo de falso rojo es bajo pero no nulo | Si aparece algún falso rojo, reejecutar y comparar con `resources.csv`. Para medidas fiables, runner dedicado |
 | L-5 | Puertos fijos 3000/4001/4002 en el step de readiness de G1 | Ninguno en GitHub (VM por job). En un runner self-hosted compartido podrían chocar | Las suites usan puertos libres; solo G1 usa los del README a propósito (valida `npm start` tal cual) |
 | L-6 | `ci-logs/` no está en `.gitignore` | Solo se crea en el runner. Si alguien ejecuta los steps a mano en local, quedaría sin ignorar | Opcional: añadir `ci-logs/` a `.gitignore` (no se hizo: fuera del encargo) |
-| L-7 | La rama local es `master` y los triggers son `main` | Sin el renombrado no se dispara en push | `git branch -M main` (§10 paso 1) |
-| L-8 | Resiliencia (RES-01, D-04) no tiene suite ni script | No hay gate de resiliencia | Fuera del alcance de este pipeline mientras no exista un script `test:*` correspondiente |
+| L-7 | ~~La rama local es `master`~~ **Resuelta**: rama `main` en `origin` | Sin el renombrado no se dispara en push | `git branch -M main` (§10 paso 1) |
+| L-8 | ~~Resiliencia sin suite ni script~~ **Resuelta**: G8 (anexo) | No hay gate de resiliencia | Fuera del alcance de este pipeline mientras no exista un script `test:*` correspondiente |
 
 ## 12. README
 
@@ -208,3 +211,18 @@ Se añadió al final de `README.md` una sección **"Pruebas y CI"** con los coma
 ## Anexo (2026-12-10) — Gate G8 · Resiliencia añadido
 
 Por decisión del usuario se añadió el job `resilience` (G8) a `.github/workflows/ci.yml`: depende de `validate`, corre en paralelo a `integration`/`contract`, ejecuta `npm run test:resilience` (~7 s; known defects D-04, D-05 y D-19 como `todo`, no cambian el exit code), publica `g8-resilience-logs` con `if: always()` y forma parte de `quality-gates.needs` (check renombrado a "Quality Gates (G1–G5, G8)": actualizar el nombre del required status check en la protección de `main`). Esto resuelve la limitación L-8. Validado con actionlint 1.7.12: 0 errores. Ejecución en GitHub: NOT RUN (sin remoto). Detalle en `qa-deliverables/07-resilience/resilience-report.md` §7.
+
+## Anexo (2026-12-10) — Evidencia de ejecución en GitHub Actions (DEL-08)
+
+Ejecutado por el usuario en `emc1794/reserva360-final`; estados tomados de sus capturas (`evidence/`). Sustituye las menciones "NOT RUN / sin commits ni remoto / rama master" de este informe.
+
+| Run | Disparador | Commit | Resultado | Jobs | Evidencia |
+|---|---|---|---|---|---|
+| #2 | push a `main` | `be2f50a` | **Success** · 10 m 16 s · 7 artifacts | G1 18 s, G2 24 s, G3 24 s, G8 28 s, G4 44 s, G5 1 m 18 s, `Quality Gates (G1–G5, G8)` 5 s, `Rendimiento extendido` (load) 7 m 15 s — todos ✅ | `evidence/run-2-main-success.png` |
+| #3 | PR #1 `demo/failing-gate` → `main` | `06e0e78` | **Failure** · 57 s · 4 artifacts | G1 ✅, G2 ✅, G8 ✅, **G3 ❌** (Pact CT-04: `$.status` `RESERVED` ≠ `HELD`), G4/G5/`perf-extended` omitidos, **`Quality Gates` ❌** | `evidence/run-3-pr1-failing-gate.png` |
+
+Lectura: el cambio incompatible del proveedor (`src/inventory.js`, `status:"RESERVED"`) **no** lo detectan integración, UI ni resiliencia (verificado también en local), y **sí** lo bloquea la verificación Pact (G3), que a su vez tumba el agregador `quality-gates`. Pendiente: required check en la protección de `main` para que el merge quede bloqueado, captura de ese estado y cierre del PR #1 sin mergear.
+
+## Anexo (2026-12-10) — Merge bloqueado en PR #1
+
+Captura `evidence/pr-1-merge-blocked.png`: PR #1 (`demo/failing-gate` → `main`, commit `06e0e78`) muestra "Some checks were not successful — 2 failing, 3 skipped, 3 successful". Fallan `CI / G3 · Contrato (consumer → provider)` (17 s) y `CI / Quality Gates (G1–G5, G8)`, este último marcado como **Required**; omitidos G4, G5 y `Rendimiento extendido`; en verde G1, G2 y G8. El botón "Merge pull request" está deshabilitado. Con esto la evidencia DEL-08 queda completa: run verde, run rojo intencional y merge bloqueado por el Quality Gate. Pendiente: cerrar el PR #1 sin mergear.

@@ -6,7 +6,7 @@
 | Fuentes | `docs/Enunciado_Proyecto_Final_Reserva360.docx`, `qa-deliverables/00-intake/assignment-analysis.md`, `qa-deliverables/00-intake/traceability-matrix.md`, `README.md`, `package.json`, `src/*.js`, `public/*` |
 | Decisiones del usuario aplicadas | **Q-02 resuelta**: contratos con Pact (consumer-driven; Booking consumidor, Inventory proveedor; verificación contra Inventory real). **Q-03 resuelta**: los defectos reales D-02, D-03, D-04, D-06, D-07 y D-13 se gestionan como **KNOWN DEFECT** (pruebas documentadas con su ID de defecto, no bloquean el pipeline, la app no se corrige). Q-01, Q-04, Q-05 y Q-06 siguen **abiertas** y se tratan como supuestos marcados. |
 | IDs reutilizados | FR-xx / NFR-xx / DEL-xx (requisitos), D-xx (hallazgos), R-xx (riesgos), Q-xx (preguntas), INT/CT/UI/PERF/RES/CI (pruebas): definidos en el intake. Esta estrategia **no** redefine el inventario de APIs (intake §4); lo usa como referencia única. |
-| Estado de ejecución | Ninguna suite existe todavía: **NOT RUN**. Ningún resultado de esta estrategia se presenta como ejecutado salvo lo marcado como VERIFICADO en el intake. |
+| Estado de ejecución | Documento escrito antes de implementar las suites (2026-12-10). **Actualizado tras la ejecución:** los resultados reales están en `qa-deliverables/02..07/*-report.md`, la evidencia de GitHub Actions en `06-cicd/evidence/` y el balance en `FINAL-REPORT.md`. Las secciones de diseño se mantienen; se corrigieron IDs, gates y estados que ya no eran ciertos. |
 | Normas | El enfoque se inspira en prácticas de ISTQB / ISO/IEC/IEEE 29119 (riesgo, criterios de entrada/salida). **No se declara conformidad** con ninguna norma. |
 
 ---
@@ -204,7 +204,7 @@ Criterio de aceptación: 5 interacciones en el pact; generación del consumidor 
 |---|---|
 | Qué | Recorridos J-01..J-04 desde el navegador contra gateway + servicios reales. |
 | Por qué | R-06 y QO-04: el único nivel que valida la integración UI ↔ gateway ↔ servicios y la experiencia visible (mensajes, refresco). Se limita a los flujos críticos (pirámide: pocos, de alto valor). |
-| Herramienta | **`@playwright/test`** (Chromium): esperas automáticas (cumple "sin esperas fijas"), locators por rol/label, `webServer` para levantar el stack, trace/video/screenshot en fallo, reporte HTML. |
+| Herramienta | **`@playwright/test`** (Chromium): esperas automáticas (cumple "sin esperas fijas"), locators por rol/label, una fixture que levanta un stack fresco por prueba (no se usa `webServer` global, porque los datos en memoria no se pueden reiniciar), trace/video/screenshot en fallo, reporte HTML. |
 | Selectores | Por rol y label accesibles existentes: `getByLabel('Nombre del huésped')`, `getByLabel('Habitación')`, `getByLabel('Noches')`, `getByRole('button', {name:'Confirmar reserva'})`, `getByRole('status')` (`#message` tiene `role="status"`). IDs (`#room-list`, `#booking-list`, `#system-status`) solo donde no hay rol. Sin selectores por clase CSS ni XPath posicional. |
 | Datos | Stack nuevo por ejecución con datos iniciales. Las pruebas que reservan usan habitaciones distintas (UI-03 → R101, UI-05 → R102) o se ejecutan en serie con un stack por worker/archivo, para no depender del orden (R-08). Nombres sintéticos ("QA Tester"). |
 
@@ -245,18 +245,21 @@ Criterio de aceptación: 4 escenarios implementados; smoke como gate en el pipel
 | ID | Qué | Por qué | Escenario | Herramienta | Criterio de aceptación |
 |---|---|---|---|---|---|
 | INT-05 (obligatoria) | Caída de Inventory | R-03, enunciado §5.2 | Conexión rechazada | Harness de integración | 503 controlado y 0 reservas nuevas |
-| RES-01 | Inventory lento o colgado | D-04: sin timeout | El proxy espía retrasa la respuesta de `availability` (p. ej. 10 s) o nunca responde; el cliente de prueba aborta a los 5 s | Harness de integración (`AbortController`) | **Documentar** el comportamiento observado: hoy se espera que Booking no responda antes del límite del cliente (defecto D-04). Tras cancelar: sin reserva fantasma; el proceso no queda en mal estado. **KNOWN DEFECT D-04**: no bloqueante (§8.3) |
-| RES-02 | Recuperación | Booking no debe necesitar reinicio | Detener Inventory → 503 → reiniciar Inventory → la reserva vuelve a 201 | Harness de integración | 201 tras la recuperación, sin reiniciar Booking |
-| RES-03 | Upstream caído a través del gateway | FR-10 sin prueba directa | Gateway con `BOOKING_URL` o `INVENTORY_URL` hacia un puerto sin proceso | Harness de integración o Playwright `request` | 503 `UPSTREAM_UNAVAILABLE`; la UI muestra "Servicio no disponible" |
+| RES-01 | Inventory lento | R-03 | Proxy de fallos añade latencia (300 ms) a cada llamada | `node:test` + proxy de fallos | La reserva se completa y su latencia refleja la dependencia |
+| RES-02a/b/c | Inventory o Booking colgados | D-04: sin timeout (Booking y gateway) | Proxy que acepta y no responde; el cliente de prueba aborta a 2 s | ídem | **KNOWN DEFECT D-04** (02a, 02c); 02b: Booking sigue vivo y sin reservas |
+| RES-03a..e | Errores de Inventory (500 JSON, 500 no JSON, conexión cortada) | D-09 passthrough | Proxy devuelve el error | ídem | Passthrough o 503 rápido, 1 sola llamada (sin reintento), 0 reservas |
+| RES-04a/b/c | Caída y recuperación (Inventory; Booking detrás del gateway; reinicio aislado de Inventory) | R-03, FR-10 | Parar y volver a arrancar en el mismo puerto | ídem | Recuperación sin reinicios; 503 `UPSTREAM_UNAVAILABLE` en el gateway; 04c **KNOWN DEFECT D-19** |
+| RES-05a/b | Respuesta de `reserve` perdida tras aplicarse | D-05 | Proxy reenvía y corta la respuesta | ídem | 05a: 503 sin reintento ciego; 05b **KNOWN DEFECT D-05** (habitación HELD sin reserva) |
+| RES-06a/b | Doble envío / reintento del cliente | Idempotencia inexistente | Dos POST idénticos; cliente que aborta y reintenta | ídem | Sin duplicados; el reintento recibe 409 (caracterización) |
 
-Las pruebas son acotadas: timeouts explícitos en el cliente de prueba, sin inyección de fallos en infraestructura compartida, y procesos limpiados en `after`.
+Implementado en `tests/resilience/` (`npm run test:resilience`, gate G8); detalle y resultados en `qa-deliverables/07-resilience/resilience-report.md`. Las pruebas son acotadas: timeouts explícitos en el cliente de prueba, sin inyección de fallos en infraestructura compartida, y procesos limpiados en `after`.
 
 ### 5.7 Seguridad (observaciones, no bloqueante)
 
 | ID | Qué | Por qué | Escenario | Criterio |
 |---|---|---|---|---|
 | SEC-01 (KNOWN DEFECT D-06) | XSS almacenado | `innerHTML` con `customerName` | Reserva vía API con un payload **inocuo** (`<b>qa</b>`) y afirmar en Playwright que `#booking-list` lo muestra como texto (sin elemento `<b>`) | Prueba anotada como known defect; no afecta a los gates (NFR-07, §8.3) |
-| SEC-02 (KNOWN DEFECT D-13) | Reserva directa a través del gateway | `POST /api/inventory/rooms/:id/reserve` es público | `POST /api/inventory/rooms/R101/reserve` sin pasar por Booking y comprobar que R101 queda `available:false` sin reserva en `GET /api/bookings/bookings` (documenta la exposición) | Prueba anotada como known defect; no bloquea (§8.3) |
+| SEC-02 (KNOWN DEFECT D-13) | Reserva directa a través del gateway | `POST /api/inventory/rooms/:id/reserve` es público | `POST /api/inventory/rooms/R101/reserve` sin pasar por Booking y comprobar que R101 queda `available:false` sin reserva en `GET /api/bookings/bookings` (documenta la exposición). **Implementada** en `tests/integration/known-defects.int.test.js` (2026-12-10) | Prueba anotada como known defect; no bloquea (§8.3) |
 
 Nunca se usan datos reales ni payloads dañinos.
 
@@ -268,7 +271,7 @@ Nunca se usan datos reales ni payloads dañinos.
 | Por qué | R-10, QO-06, DEL-06. Automatiza la decisión de calidad. |
 | Pasos | checkout → `actions/setup-node` Node 20 con caché npm → `npm ci` → validación (`node --check` de `src/*.js` y `public/app.js` + arranque con readiness de los 3 health) → integración → contrato (consumidor → proveedor) → UI (instalar Chromium) → k6 smoke → artifacts (`if: always()`) → deploy opcional (`needs:` todos los gates, solo en `main`). |
 | Herramienta | GitHub Actions; k6 mediante la acción oficial o el binario; Playwright con `npx playwright install --with-deps chromium`. |
-| Criterio de aceptación | Un run verde y al menos un run rojo de evidencia (suite obligatoria fallida y/o threshold de smoke incumplido) con el merge bloqueado; reportes descargables. **Bloqueado por Q-01** (no hay repositorio remoto, D-14). |
+| Criterio de aceptación | Un run verde y al menos un run rojo de evidencia (suite obligatoria fallida y/o threshold de smoke incumplido) con el merge bloqueado; reportes descargables. **Cumplido:** run #2 verde (push a `main`), run #3 rojo (PR #1, G3) y merge bloqueado por el check requerido; capturas en `06-cicd/evidence/`. |
 
 ---
 
@@ -320,7 +323,7 @@ Alternativa equivalente: obtener puertos libres dinámicamente por archivo de te
 | `express` | Única dependencia de ejecución | — |
 | Playwright, Pact | **No instalados** (intake §7); se añadirían como devDependencies (Q-06) | Tamaño de la descarga de navegadores en CI |
 | k6 | v2.4.0 local; en CI se instala con la acción oficial | Diferencias de versión local/CI (registrar la versión) |
-| Repositorio remoto GitHub | **No existe** (D-14) | Bloquea CI-01 (Q-01) |
+| Repositorio remoto GitHub | Existe (`origin`, rama `main`); D-14 resuelto | CI-01 ejecutado en GitHub |
 
 ---
 
@@ -331,7 +334,7 @@ Rutas de artefactos **propuestas** (intake, pendientes de aprobación).
 | Requisito | Riesgo | Nivel | Pruebas | Artefacto propuesto | Evidencia esperada |
 |---|---|---|---|---|---|
 | FR-01 Listado inicial | R-06 | UI, Rendimiento | UI-01, PERF-* | `tests/ui/*.spec.js`, `performance/scenarios/*.js` | Reporte HTML de Playwright; resumen k6 `endpoint:rooms` |
-| FR-02 Detalle / 404 | R-01 | Integración (como verificación de estado) | INT-01, INT-02 (lectura de `GET /rooms/:id` para afirmar estado) | `tests/integration/booking-inventory.test.js` | Aserciones de estado; **sin prueba dedicada del 404 de `/rooms/:id`** (brecha menor aceptada) |
+| FR-02 Detalle / 404 | R-01 | Integración (como verificación de estado) | INT-01, INT-02 (lectura de `GET /rooms/:id` para afirmar estado) | `tests/integration/booking-inventory.int.test.js` | Aserciones de estado; **sin prueba dedicada del 404 de `/rooms/:id`** (brecha menor aceptada) |
 | FR-03 Disponibilidad | R-02 | Contrato, Rendimiento | CT-01, CT-02, PERF-* | `tests/contract/consumer/*`, `tests/contract/provider/*`, `pacts/` | Pact + verificación del proveedor |
 | FR-04 Reserva en inventario | R-01, R-02 | Integración, Contrato | INT-01, INT-02, INT-06, CT-03, CT-04, CT-05 | idem | JUnit/TAP + pact |
 | FR-05 Validación | R-04 | Integración, UI | INT-04, INT-07, INT-08, UI-04 | integración + UI | Contador del espía = 0; `validity` falso; INT-07/INT-08 como KNOWN DEFECT (D-02, D-03) |
@@ -397,7 +400,7 @@ Decisión del usuario: los defectos reales **no se corrigen** en la app; cada un
 | D-05 sin compensación tras `reserve` aplicado | S2 | RES-05b | Habitación liberada o reconciliada vs `HELD` sin reserva y reintento con 409 (VERIFICADO; añadido 2026-12-10 por decisión del usuario) | Resiliencia |
 | D-06 XSS por `innerHTML` | S2 | SEC-01 | `customerName` mostrado como texto vs interpretado como HTML (VERIFICADO en navegador por SEC-01, 2026-12-10) | UI |
 | D-07 `/api/health` UP con upstream caído | S3 | INT-09 | Health que refleja upstreams vs `UP` siempre (VERIFICADO) | Integración |
-| D-13 reserve expuesto en el gateway | S2 | SEC-02 | La UI pública no debería poder bloquear habitaciones sin reserva vs `POST /api/inventory/rooms/:id/reserve` accesible (CÓDIGO + README) | Integración/API vía gateway |
+| D-13 reserve expuesto en el gateway | S2 | SEC-02 | La UI pública no debería poder bloquear habitaciones sin reserva vs `POST /api/inventory/rooms/:id/reserve` accesible: 200 `HELD` y R101 bloqueada sin reserva (VERIFICADO 2026-12-10) | Integración/API vía gateway |
 | D-18 UI no se refresca tras un error de reserva | S3 | `tests/ui/known-defects.spec.js` (D-18) | Habitación mostrada "No disponible" y fuera del select vs sigue "Disponible" (VERIFICADO; añadido 2026-12-10) | UI |
 | D-19 reinicio aislado de Inventory ⇒ doble reserva | S3 | RES-04c | 409 y una sola reserva vs 2ª reserva confirmada (VERIFICADO; limitación de la arquitectura en memoria; añadido 2026-12-10) | Resiliencia |
 
@@ -408,7 +411,7 @@ Las pruebas de known defects cuentan en las métricas (§9) en una categoría pr
 | Severidad | Definición | Ejemplos en Reserva360 | Bloquea merge |
 |---|---|---|---|
 | S1 Crítica | El flujo principal no funciona o hay corrupción de datos de negocio | Doble reserva; reserva confirmada sin `HELD`; todas las reservas devuelven 503 (D-01 en un entorno con Node < 20) | Sí |
-| S2 Alta | Fallo de una regla importante o de la resiliencia, con rodeo | D-04 (sin timeout), D-05 (sin compensación), D-06 (XSS), D-13 (reserva directa) | Sí, salvo los registrados como KNOWN DEFECT (D-04, D-06, D-13 por decisión Q-03) |
+| S2 Alta | Fallo de una regla importante o de la resiliencia, con rodeo | D-04 (sin timeout), D-05 (sin compensación), D-06 (XSS), D-13 (reserva directa) | Sí, salvo los registrados como KNOWN DEFECT (D-04, D-05, D-06, D-13 por decisión Q-03) |
 | S3 Media | Respuesta incorrecta, pero controlada, en casos secundarios | D-02 (`roomId:""` → 503), D-07 (health engañoso) | No (KNOWN DEFECT) |
 | S4 Baja | Inconsistencia cosmética o de formato | D-03 (400 HTML, KNOWN DEFECT), D-08 (envelope inconsistente), D-10 (`minlength` solo en la UI) | No |
 
@@ -424,14 +427,15 @@ Las pruebas de known defects cuentan en las métricas (§9) en una categoría pr
 | Gate | Condición de paso | Mecanismo | Riesgos | Por qué así |
 |---|---|---|---|---|
 | G1 Build y entorno | Node 20, `npm ci` ok, `node --check` ok, los 3 health UP | Exit code del paso | R-05 | Detecta D-01 y errores de sintaxis antes de gastar tiempo en suites |
-| G2 Integración | 100 % de las obligatorias en verde; las pruebas KNOWN DEFECT (INT-07/08/09, RES-01) se ejecutan y reportan pero no cuentan para el gate | Exit code del runner de tests | R-01, R-03, R-04 | Reglas de negocio críticas: tolerancia cero |
-| G3 Contrato | Pact generado (5 interacciones) **y** verificación del proveedor en verde | Exit code de ambos jobs | R-02 | La incompatibilidad no debe llegar a `main` |
+| G2 Integración | 100 % de las obligatorias en verde; las pruebas KNOWN DEFECT (INT-07/08/09, SEC-02) se ejecutan y reportan pero no cuentan para el gate | Exit code del runner de tests | R-01, R-03, R-04 | Reglas de negocio críticas: tolerancia cero |
+| G3 Contrato | Pact generado (7 interacciones: CT-01..06 + CT-03a) **y** verificación del proveedor en verde | Exit code de ambos jobs | R-02 | La incompatibilidad no debe llegar a `main` |
 | G4 UI | 100 % en verde; reintentos máx. 1 en CI; los tests marcados como flaky se reportan | Exit code de Playwright | R-06 | 1 reintento absorbe ruido del runner sin ocultar fallos sistemáticos (se mide la tasa de flaky) |
 | G5 Rendimiento smoke | Thresholds de PERF-SMOKE cumplidos | Exit code de k6 (thresholds incumplidos → distinto de 0) | R-07 | Exigido por el enunciado §5.6 |
+| G8 Resiliencia | 100 % de las pruebas no marcadas en verde; KNOWN DEFECT D-04, D-05 y D-19 como `todo` | Exit code de `npm run test:resilience`; incluido en `quality-gates` | R-01, R-03 | Añadido por decisión del usuario: ~7 s y estable en 3 ejecuciones |
 | G6 Evidencias | Reportes subidos como artifacts incluso si falla algo | `if: always()` en la subida | R-10 | Diagnosticar runs rojos |
 | G7 Deploy (opcional) | Solo en `main` y con `needs:` G1–G5 en verde | Dependencias de jobs | R-10 | El enunciado exige desplegar "únicamente después de superar los controles" |
 
-Prohibido en jobs que son gates (G1–G5): `continue-on-error: true` (solo admitido en el job separado de known defects), `|| true` y aserciones que solo imprimen (enunciado §7).
+Prohibido en jobs que son gates (G1–G5, G8): `continue-on-error: true` (solo admitido en el job separado de known defects), `|| true` y aserciones que solo imprimen (enunciado §7).
 
 ---
 
@@ -473,7 +477,7 @@ Los objetivos sin línea base (duración de PR, márgenes de spike/soak) son **p
 
 | ID | Pregunta | Impacto si no se decide | Propuesta por defecto |
 |---|---|---|---|
-| Q-01 (**ABIERTA**) | ¿Hay un repositorio remoto en GitHub y se autorizan commits/push? | No hay evidencia de runs del pipeline (DEL-06, DEL-08) | Preparar el workflow; ejecutarlo cuando exista el remoto |
+| Q-01 (**RESUELTA**) | ¿Hay un repositorio remoto en GitHub y se autorizan commits/push? | — | El usuario creó el remoto e hizo commit y push; runs #2 y #3 ejecutados (`06-cicd/evidence/`) |
 | Q-02 | ~~¿Pact u OpenAPI/JSON Schema?~~ **RESUELTA** | — | Pact (consumer-driven; verificación contra Inventory real) |
 | Q-03 | ~~¿Pruebas que fallan, known defects o corrección?~~ **RESUELTA** | — | KNOWN DEFECT no bloqueante con ID D-xx; la app no se corrige (§8.3) |
 | Q-04 (**ABIERTA**) | ¿Se acepta el 409 como respuesta esperada en k6, o un escenario acotado con reinicio del inventario? | Interpretación de `http_req_failed` y del p95 de reserva | 409 esperado + métricas separadas + reinicio por ejecución |

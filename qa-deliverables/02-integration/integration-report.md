@@ -18,7 +18,7 @@ cd /home/erlan/Descargas/soe-mastria/modulo-7-qa/Reserva360
 Script npm (añadido a `package.json` con aprobación del usuario, 2026-12-10):
 
 ```bash
-npm run test:integration   # verificado: 21 tests, 18 pass, 0 fail, 3 todo (known defects), exit 0
+npm run test:integration   # verificado: 22 tests, 18 pass, 0 fail, 4 todo (known defects D-02, D-03, D-07, D-13), exit 0
 ```
 
 (requiere `node` ≥ 20 en el PATH, p. ej. `nvm use 20` o `actions/setup-node` con `node-version: 20`). Para CI con TAP: `node --test --test-reporter=tap tests/integration/`. No hay reporter JUnit en Node 20.6.0 (Q-09).
@@ -97,7 +97,7 @@ Las pruebas INT-07/08/09 (`tests/integration/known-defects.int.test.js`) afirman
 | `tests/support/spy-proxy.js` | Proxy HTTP espía real (registra método, ruta y status de upstream) |
 | `tests/support/stack.js` | `startStack({withSpy, withInventory, withGateway})` y helper `http()` |
 | `tests/integration/booking-inventory.int.test.js` | INT-01..INT-06 (bloqueantes) |
-| `tests/integration/known-defects.int.test.js` | INT-07 (D-02), INT-08 (D-03), INT-09 (D-07) como `todo` |
+| `tests/integration/known-defects.int.test.js` | INT-07 (D-02), INT-08 (D-03), INT-09 (D-07) y SEC-02 (D-13, añadida 2026-12-10) como `todo` |
 | `qa-deliverables/02-integration/integration-run.log` | Salida real de la ejecución final |
 
 ## 6. Supuestos, limitaciones y discrepancias
@@ -108,4 +108,8 @@ Las pruebas INT-07/08/09 (`tests/integration/known-defects.int.test.js`) afirman
 4. Puertos libres: hay una ventana mínima entre liberar el puerto obtenido con `listen(0)` y que el hijo lo ocupe; si otro proceso lo tomara, el test fallaría en readiness con mensaje claro (no se observó).
 5. Interrupción: verificado que SIGINT al proceso de un fichero de test limpia los hijos. Un `SIGKILL` al runner no puede interceptarse (los hijos quedarían huérfanos); en CI el runner es efímero.
 6. Sin JUnit (Node 20.6.0 solo tiene `spec`, `tap`, `dot`); ver Q-09.
-7. Nada fue commiteado; no se tocó `package.json`, `src/` ni `public/`.
+7. En la fase inicial no se tocó `package.json`, `src/` ni `public/`; después el script `test:integration` se añadió a `package.json` con aprobación del usuario (ver arriba).
+
+## Anexo (2026-12-10) — SEC-02 (KNOWN DEFECT D-13)
+
+Añadida a `tests/integration/known-defects.int.test.js` por la auditoría final (hallazgo A-04). Levanta Inventory, Booking y gateway; comprueba R101 disponible; llama a `POST /api/inventory/rooms/R101/reserve` **a través del gateway** sin pasar por Booking. Esperado: el gateway rechaza la operación interna (≥ 400) y R101 sigue disponible. **Observado:** 200 `HELD`, R101 queda `available:false` y 0 reservas. Marcada `{ todo: "KNOWN DEFECT D-13" }`; se verificó que falla en la aserción del defecto (`status 200`). Suite completa: 22 tests, 18 pass, 0 fail, 4 todo, exit 0 (`integration-run.log`).

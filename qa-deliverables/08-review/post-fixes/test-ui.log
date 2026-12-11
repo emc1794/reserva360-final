@@ -1,0 +1,23 @@
+
+> reserva360-proyecto-final@1.0.0 test:ui
+> playwright test
+
+
+Running 14 tests using 6 workers
+
+  ✓   3 [chromium] › tests/ui/reserva-errors.spec.js:39:3 › Reserva360 UI – Inventory no disponible al cargar › UI-07 sin Inventory la pantalla indica 'Servicio no disponible' y no ofrece habitaciones (699ms)
+  ✓   2 [chromium] › tests/ui/reserva.spec.js:12:3 › Reserva360 UI – flujos críticos › UI-01 la pantalla carga, muestra 3 habitaciones y 'Servicios operativos' (1.1s)
+  ✘   4 [chromium] › tests/ui/known-defects.spec.js:10:1 › SEC-01 customerName con marcado HTML se muestra como texto, no se interpreta (D-06) (1.2s)
+  ✓   5 [chromium] › tests/ui/reserva-errors.spec.js:25:3 › Reserva360 UI – errores de servicio visibles › UI-08 Inventory cae tras la carga: la reserva muestra 'No fue posible comunicarse con Inventario' (1.2s)
+  ✓   1 [chromium] › tests/ui/reserva-errors.spec.js:10:3 › Reserva360 UI – errores de servicio visibles › UI-06 la habitación se agota entre la carga y el envío: se muestra el error de la API (1.3s)
+  ✓   7 [chromium] › tests/ui/reserva.spec.js:24:3 › Reserva360 UI – flujos críticos › UI-02 R103 aparece 'No disponible' y no es opción del select 'Habitación' (897ms)
+  ✓   8 [chromium] › tests/ui/reserva.spec.js:36:3 › Reserva360 UI – flujos críticos › UI-03 una reserva válida muestra 'Reserva Bxxxx confirmada correctamente.' (943ms)
+  ✓   9 [chromium] › tests/ui/reserva.spec.js:48:3 › Reserva360 UI – flujos críticos › UI-05 tras reservar, la habitación queda 'No disponible', sale del select y aparece en 'Reservas registradas' (982ms)
+  ✓  10 [chromium] › tests/ui/reserva.spec.js:81:5 › UI-04 formulario incompleto o inválido: validación nativa y sin envío › UI-04 nombre vacío (978ms)
+  ✓  11 [chromium] › tests/ui/reserva.spec.js:81:5 › UI-04 formulario incompleto o inválido: validación nativa y sin envío › UI-04 nombre de 1 carácter (minlength=2) (988ms)
+  ✓  12 [chromium] › tests/ui/reserva.spec.js:81:5 › UI-04 formulario incompleto o inválido: validación nativa y sin envío › UI-04 sin habitación (940ms)
+  ✓  13 [chromium] › tests/ui/reserva.spec.js:81:5 › UI-04 formulario incompleto o inválido: validación nativa y sin envío › UI-04 0 noches (min=1) (785ms)
+  ✓  14 [chromium] › tests/ui/reserva.spec.js:81:5 › UI-04 formulario incompleto o inválido: validación nativa y sin envío › UI-04 31 noches (max=30) (732ms)
+  ✘   6 [chromium] › tests/ui/known-defects.spec.js:30:1 › D-18 tras un error de reserva la UI refleja que la habitación ya no está disponible (3.3s)
+
+  14 passed (4.0s)

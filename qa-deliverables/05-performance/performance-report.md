@@ -80,10 +80,12 @@ Las latencias están en ms. "GET" es `http_req_duration{method:GET}`; "Reserva P
 
 | Escenario | VUs máx. | Duración | http_reqs (req/s medio) | http_req_failed | checks | GET p90 / p95 | Reserva POST p90 / p95 | `booking_flow_duration` p95 | 201 / 409 / inesperados | Thresholds | Exit |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| Smoke | 1 | 63 s | 52 (0,83) | **0,00 %** | 111/111 (100 %) | 4,9 / 6,0 | 37,0 / 48,0 | 52,0 | 2 / 4 / 0 | 9/9 **PASS** | 0 |
+| Smoke ¹ | 1 | 61,6 s | 52 (0,85) | **0,00 %** | 111/111 (100 %) | 4,4 / 5,5 | 35,1 / 46,7 | 50,0 | 2 / 4 / 0 | 9/9 **PASS** | 0 |
 | Load | 20 | 422 s | 5512 (13,05) | **0,00 %** | 12 397/12 397 (100 %) | 2,0 / 2,3 | 4,2 / 4,6 | 7,0 | 2 / 687 / 0 | 8/8 **PASS** | 0 |
 | Stress | 60 | 512 s | 11 930 (23,28) | **0,00 %** | 26 837/26 837 (100 %) | 2,0 / 2,3 | 4,1 / 4,5 | 7,0 | 2 / 1489 / 0 | 6/6 **PASS** | 0 |
 | Spike | 40 | 242 s | 2802 (11,58) | **0,00 %** | 6299/6299 (100 %) | (ver §4.4) | 4,6 / 5,3 | 8,0 | 2 / 348 / 0 | 7/7 **PASS** | 0 |
+
+¹ Fila del smoke actualizada el 2026-12-10 con los valores del archivo vigente `performance/results/smoke/` (run 22:27Z; `perf:smoke` sobrescribe esa carpeta en cada ejecución). La primera ejecución del especialista daba 63 s, GET p90/p95 4,9/6,0, POST 37,0/48,0 y flow p95 52; los recuentos (52 req, 111 checks, 2/4/0) son idénticos.
 | Soak | 10 | — | — | — | — | — | — | — | — | **NOT RUN** | — |
 
 En los 4 escenarios, las comprobaciones de consistencia del teardown pasaron: exactamente 2 reservas (R101 y R102), ambas con `available:false` y ninguna `HELD` sin reserva. No hubo overbooking con hasta 60 VUs concurrentes (confirma D-16).
@@ -245,4 +247,4 @@ Con un timeout de 1 ms, el 92 % de las peticiones fallan. Fallan los thresholds 
 | PERF-STRESS | **PASS** (ejecutado, exit 0; sin punto de degradación hasta 60 VUs con *think time*) |
 | PERF-SPIKE | **PASS** (ejecutado, exit 0; recuperación sin reinicio) |
 | PERF-SOAK | **NOT RUN** (script opcional entregado) |
-| Integración en CI | **NOT RUN**: no se creó `.github/` (fuera del alcance de esta tarea). El comando del gate es `npm run perf:smoke` y necesita k6 y Node 20 en el runner |
+| Integración en CI | **Implementado y ejecutado en GitHub**: gate G5 (`npm run perf:smoke`) en PR y push; `perf-extended` (load) en push a `main`. Run #2 verde: G5 1 m 18 s, load 7 m 15 s (`06-cicd/evidence/`) |

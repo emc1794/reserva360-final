@@ -248,3 +248,28 @@ Con un timeout de 1 ms, el 92 % de las peticiones fallan. Fallan los thresholds 
 | PERF-SPIKE | **PASS** (ejecutado, exit 0; recuperación sin reinicio) |
 | PERF-SOAK | **NOT RUN** (script opcional entregado) |
 | Integración en CI | **Implementado y ejecutado en GitHub**: gate G5 (`npm run perf:smoke`) en PR y push; `perf-extended` (load) en push a `main`. Run #2 verde: G5 1 m 18 s, load 7 m 15 s (`06-cicd/evidence/`) |
+
+## Anexo (2026-12-10/11) — Soak ejecutado y latencia del camino completo de reserva (hallazgo A-13)
+
+### Soak (`npm run perf:soak`) — **PASS**, k6 exit 0
+Resultados en `performance/results/soak/`. 10 VUs sostenidos, duración real 931,8 s, 2575 iteraciones, 6872 peticiones (7,38 req/s), `http_req_failed` 0,00 %, checks 100 %, **6/6 thresholds PASS**, 2 reservas confirmadas y 0 inesperadas.
+
+| Métrica (ms) | p90 | p95 | p99 | max |
+|---|---|---|---|---|
+| GET (`method:GET`) | 2,2 | 2,4 | 3,1 | 22,0 |
+| POST reserva (todas) | 4,3 | 4,7 | 5,9 | 72,6 |
+| POST reserva 201 (n=2) | 66,7 | 69,6 | 72,0 | 72,6 |
+| POST reserva 409 | 4,3 | 4,7 | 5,7 | 12,0 |
+
+**Degradación acumulativa:** no se observa. El p95 de la reserva por tercio de la fase sostenida es 5,0 → 4,1 → 4,1 ms y el de GET 2,6 → 2,1 → 2,1 ms. La memoria (RSS media del 2.º decil frente al 9.º, `resources.csv`, 465 muestras) apenas varía: Inventory 57,5 → 60,8 MB, Booking 62,5 → 65,5 MB, Gateway 70,9 → 76,0 MB (+3 a +5 MB, máx. 77,2 MB), compatible con el ruido del GC. No hay indicios de fuga en 15 minutos, aunque con solo 2 reservas posibles el array de reservas en memoria no crece; un soak más largo o con más datos podría comportarse distinto.
+
+### Camino completo de reserva (201) con validez estadística (`npm run perf:booking-full`) — **PASS**
+k6 no puede medirlo: con 2 habitaciones y sin reset (D-11), casi todas las reservas son el camino corto 409. Sin modificar la app, `performance/booking-full-latency.js` levanta **30 stacks frescos** (Inventory + Booking + Gateway) y en cada uno reserva R101 y R102 por el gateway, de forma secuencial y sin contención: **60 muestras 201**, 0 inesperadas. Resultados en `performance/results/booking-full/`.
+
+| n | min | avg | p50 | p90 | p95 | p99 | max |
+|---|---|---|---|---|---|---|---|
+| 60 | 6,4 | 25,9 | 11,0 | 47,2 | **49,3** | 63,1 | 63,1 |
+
+Umbral del enunciado para el flujo de reserva (p95 < 1500 ms): **PASS**, con un margen de unas 30 veces. La distribución es **bimodal**: la 1.ª reserva de cada proceso (R101) tiene p50 40,7 / p95 59,5 ms y la 2.ª (R102) p50 8,9 / p95 10,6 ms. El calentamiento solo ejercita `GET /api/inventory/rooms` (gateway → Inventory), así que la primera reserva paga el arranque en frío del camino gateway → Booking → Inventory (primeras conexiones HTTP del `fetch` de Node y compilación JIT). En un servicio de larga vida, el valor representativo es el de la reserva en caliente (~9 ms); el de la reserva en frío corresponde a lo que vería el primer usuario tras cada despliegue o reinicio.
+
+Alcance: es latencia de un solo cliente, no comportamiento bajo carga. La carga sigue cubierta por k6 (load, stress, spike y soak), con la salvedad ya declarada de que, bajo carga, la reserva mide el camino 409.

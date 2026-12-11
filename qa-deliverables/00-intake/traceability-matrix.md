@@ -16,6 +16,7 @@ Riesgos R-xx: `01-strategy/test-strategy.md` §4. Defectos D-xx: `assignment-ana
 | INT-04 | FR-05 | R-04 | Integración | 10 payloads inválidos → 400 `VALIDATION_ERROR` y 0 llamadas a Inventory (proxy espía) | ídem | G2 | PASS |
 | INT-05 | FR-08 | R-03 | Integración | Inventory caído (puerto cerrado o proceso detenido) → 503 sin reservas | ídem | G2 | PASS |
 | INT-06 | NFR-02 | R-01 | Integración | 5 POST concurrentes sobre R102 → 1×201 y 4×409, 1 reserva | ídem | G2 | PASS |
+| INT-10 | FR-02, FR-10 | R-02 | Integración (Gateway → Inventory) | `GET /api/inventory/rooms/R101` → 200 `{data: Room}`; R999 → 404 `ROOM_NOT_FOUND` | `tests/integration/booking-inventory.int.test.js` | G2 | PASS |
 | INT-07 | FR-05 | R-04 / D-02 | Integración | `roomId:""` debería dar 400; da 503 | `tests/integration/known-defects.int.test.js` | G2 (no bloquea) | KD |
 | INT-08 | FR-05 | R-04 / D-03 | Integración | JSON malformado debería dar error JSON; da HTML 400 | ídem | G2 (no bloquea) | KD |
 | INT-09 | FR-10 | R-03 / D-07 | Integración | `/api/health` debería reflejar la caída de Inventory; responde UP | ídem | G2 (no bloquea) | KD |
@@ -52,7 +53,8 @@ Riesgos R-xx: `01-strategy/test-strategy.md` §4. Defectos D-xx: `assignment-ana
 | PERF-LOAD | NFR-01 | R-07 | Rendimiento | Hasta 20 VUs, 7 min, thresholds del enunciado | `performance/scenarios/load.js` | `perf-extended` (no gate) | PASS (especialista y run #2, 7 m 15 s) |
 | PERF-STRESS | NFR-01 | R-07 | Rendimiento | Escalones 10→60 VUs, 8,5 min | `performance/scenarios/stress.js` | bajo demanda | PASS (especialista; no re-ejecutado en la auditoría) |
 | PERF-SPIKE | NFR-01 | R-07 | Rendimiento | 5→40→5 VUs, 4 min | `performance/scenarios/spike.js` | bajo demanda | PASS (especialista; no re-ejecutado en la auditoría) |
-| PERF-SOAK | NFR-01 | R-07 | Rendimiento | 10 VUs, 15 min (opcional) | `performance/scenarios/soak.js` | bajo demanda | NOT RUN |
+| PERF-SOAK | NFR-01 | R-07 | Rendimiento | 10 VUs, 15 min (931,8 s): sin degradación ni crecimiento relevante de memoria | `performance/scenarios/soak.js` | bajo demanda | PASS (local, 2026-12-10, 6/6 thresholds) |
+| PERF-BOOKING-FULL | NFR-01 | R-07 | Rendimiento | 30 stacks frescos × 2 reservas 201 = 60 muestras; p95 49,3 ms < 1500 ms | `performance/booking-full-latency.js` | — (manual) | PASS (local, 2026-12-11) |
 | G1 | NFR-05 | R-05 / D-01 | CI | `npm ci`, `node --check`, 3 health UP | `.github/workflows/ci.yml` (`validate`) | G1 | PASS (runs #2 y #3) |
 | CI-01 | DEL-06, DEL-08 | R-10 | CI/CD | PR y push a `main`; gates; artifacts; un run verde, uno rojo y el merge bloqueado | `.github/workflows/ci.yml` | `quality-gates` (G1–G5, G8) | PASS: run #2 Success, run #3 Failure esperado y merge bloqueado |
 | DOC-01 | DEL-01 | todos | Estrategia | Test Strategy (§5.1) | `qa-deliverables/01-strategy/test-strategy.md` | — | Entregado |
@@ -64,7 +66,7 @@ Riesgos R-xx: `01-strategy/test-strategy.md` §4. Defectos D-xx: `assignment-ana
 | Requisito | Cubierto por | Hueco |
 |---|---|---|
 | FR-01 Listar habitaciones | UI-01, PERF-* | — |
-| FR-02 Detalle / 404 | Lectura de estado en INT-01/02 | Sin prueba del 404 de `GET /rooms/:id` (P3) |
+| FR-02 Detalle / 404 | INT-10 (200 y 404 vía gateway); lectura de estado en INT-01/02 | — |
 | FR-03 Disponibilidad | CT-01, CT-02, CT-06, INT-03, PERF-* | — |
 | FR-04 Reservar en inventario | INT-01, INT-02, CT-03, CT-04, CT-05 | — |
 | FR-05 Validación | INT-04, UI-04, INT-07 (KD), INT-08 (KD) | — |
@@ -75,10 +77,10 @@ Riesgos R-xx: `01-strategy/test-strategy.md` §4. Defectos D-xx: `assignment-ana
 | FR-10 Gateway | RES-04b (503 `UPSTREAM_UNAVAILABLE`), INT-09 (KD), UI-07, RES-02c (KD), SEC-02 (KD) | — |
 | FR-11 UI | UI-01..08, D-18 (KD) | — |
 | FR-12 Memoria y reinicio | Aislamiento por stack fresco (estrategia §6.3); RES-04c (KD D-19) | — |
-| NFR-01 Rendimiento | PERF-SMOKE/LOAD/STRESS/SPIKE | Soak NOT RUN |
+| NFR-01 Rendimiento | PERF-SMOKE/LOAD/STRESS/SPIKE/SOAK, PERF-BOOKING-FULL (camino 201) | — |
 | NFR-02 Concurrencia y consistencia | INT-06, RES-05b (KD), RES-06a/b, RES-04c (KD) | — |
 | NFR-03 Degradación controlada | INT-05, RES-01..05 | Timeout inexistente (D-04, KD) |
 | NFR-04 Contratos | CT-01..06 + CT-03a | — |
-| NFR-05 Reproducibilidad | G1, CI-01 | `.nvmrc` pendiente (P3) |
+| NFR-05 Reproducibilidad | G1, CI-01, `.nvmrc` | — |
 | NFR-06 Calidad de las pruebas | Auditoría `FINAL-REPORT.md` | — |
 | NFR-07 Seguridad (observaciones) | SEC-01 (KD), SEC-02 (KD) | Fuera de los mínimos del enunciado |

@@ -1,0 +1,35 @@
+{
+  "scenario": "booking-full",
+  "startedAt": "2026-12-11T02:32:46.479Z",
+  "finishedAt": "2026-12-11T02:32:59.014Z",
+  "node": "v20.6.0",
+  "stacks": 30,
+  "stats": {
+    "n": 60,
+    "min": 6.4,
+    "avg": 25.9,
+    "p50": 11,
+    "p90": 47.2,
+    "p95": 49.3,
+    "p99": 63.1,
+    "max": 63.1
+  },
+  "byRoom": {
+    "R101": {
+      "n": 30,
+      "p50": 40.7,
+      "p95": 59.5
+    },
+    "R102": {
+      "n": 30,
+      "p50": 8.9,
+      "p95": 10.6
+    }
+  },
+  "unexpected": [],
+  "threshold": {
+    "metric": "p95 booking 201 (ms)",
+    "limit": 1500,
+    "pass": true
+  }
+}

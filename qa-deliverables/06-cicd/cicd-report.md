@@ -226,3 +226,9 @@ Lectura: el cambio incompatible del proveedor (`src/inventory.js`, `status:"RESE
 ## Anexo (2026-12-10) — Merge bloqueado en PR #1
 
 Captura `evidence/pr-1-merge-blocked.png`: PR #1 (`demo/failing-gate` → `main`, commit `06e0e78`) muestra "Some checks were not successful — 2 failing, 3 skipped, 3 successful". Fallan `CI / G3 · Contrato (consumer → provider)` (17 s) y `CI / Quality Gates (G1–G5, G8)`, este último marcado como **Required**; omitidos G4, G5 y `Rendimiento extendido`; en verde G1, G2 y G8. El botón "Merge pull request" está deshabilitado. Con esto la evidencia DEL-08 queda completa: run verde, run rojo intencional y merge bloqueado por el Quality Gate. Pendiente: cerrar el PR #1 sin mergear.
+
+## Anexo (2026-12-10) — Ajustes P3
+
+- **`perf-extended` ahora depende de `[perf-smoke, quality-gates]`** (hallazgo A-14): si falla cualquier gate (incluido G8) no se lanza el load de ~7,5 min. Como su `if` no usa `always()`, GitHub lo omite cuando alguna de sus `needs` no termina en `success`. actionlint 1.7.12: 0 errores. Ejecución en GitHub: pendiente del próximo push.
+- **`.nvmrc` = `20.6.0`** (Q-06, A-17), igual que `NODE_VERSION` del workflow (comentario en `ci.yml` para mantenerlos alineados). En local: `nvm use`.
+- **`RES_TIME_SCALE`** disponible para el job `resilience` si el runner resulta lento (ver `07-resilience/resilience-report.md`, anexo).

@@ -113,3 +113,7 @@ Las pruebas INT-07/08/09 (`tests/integration/known-defects.int.test.js`) afirman
 ## Anexo (2026-12-10) — SEC-02 (KNOWN DEFECT D-13)
 
 Añadida a `tests/integration/known-defects.int.test.js` por la auditoría final (hallazgo A-04). Levanta Inventory, Booking y gateway; comprueba R101 disponible; llama a `POST /api/inventory/rooms/R101/reserve` **a través del gateway** sin pasar por Booking. Esperado: el gateway rechaza la operación interna (≥ 400) y R101 sigue disponible. **Observado:** 200 `HELD`, R101 queda `available:false` y 0 reservas. Marcada `{ todo: "KNOWN DEFECT D-13" }`; se verificó que falla en la aserción del defecto (`status 200`). Suite completa: 22 tests, 18 pass, 0 fail, 4 todo, exit 0 (`integration-run.log`).
+
+## Anexo (2026-12-10) — INT-10 (FR-02, hallazgo A-12)
+
+`GET /rooms/:id` no lo consume Booking: su único consumidor real es el gateway (`GET /api/inventory/rooms/:id`, README). INT-10 prueba esa integración Gateway → Inventory: R101 → 200 `{data: Room}` (claves y tipos de `id`, `name`, `type`, `pricePerNight`, `capacity`, `available`) y R999 → 404 `ROOM_NOT_FOUND` con el modelo de error. Bloqueante (G2). Suite: **23 tests, 19 pass, 0 fail, 4 todo**, exit 0.

@@ -8,7 +8,7 @@
 const { test, before } = require("node:test");
 const assert = require("node:assert/strict");
 const { assertSupportedNode } = require("../support/service-harness");
-const { startResStack, timedRequest, waitUntil, bookingsCount, roomAvailable, AVAILABILITY, RESERVE, order } = require("./support/res-stack");
+const { startResStack, timedRequest, waitUntil, bookingsCount, roomAvailable, AVAILABILITY, RESERVE, order, scaled } = require("./support/res-stack");
 
 before(() => assertSupportedNode());
 
@@ -66,9 +66,9 @@ test("RES-06a doble envío secuencial: no duplica la reserva; el 2º recibe 409 
 
 test("RES-06b timeout del CLIENTE con éxito diferido en servidor: la reserva se crea igualmente y el reintento recibe 409 (resultado ambiguo sin idempotency key)", async t => {
   const s = await freshStack(t);
-  s.inventoryProxy.setRules([{ method: "POST", path: RESERVE, fault: { type: "delay", ms: 800 } }]);
+  s.inventoryProxy.setRules([{ method: "POST", path: RESERVE, fault: { type: "delay", ms: scaled(800) } }]);
 
-  const first = await timedRequest(`${s.booking.url}/bookings`, { method: "POST", json: order("R101"), timeoutMs: 400 });
+  const first = await timedRequest(`${s.booking.url}/bookings`, { method: "POST", json: order("R101"), timeoutMs: scaled(400) });
   assert.equal(first.aborted, true, "el cliente abandona antes de la respuesta");
 
   // El servidor no cancela el trabajo: la reserva acaba existiendo aunque el cliente no lo sabe.

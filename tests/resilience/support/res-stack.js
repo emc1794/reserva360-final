@@ -13,6 +13,18 @@
 const { getFreePort, startService } = require("../../support/service-harness");
 const { startFaultProxy } = require("./fault-proxy");
 
+/**
+ * Factor de escala de las cotas de tiempo (FINAL-REPORT A-07). Por defecto 1 (valores validados en local).
+ * En un runner lento: RES_TIME_SCALE=2 npm run test:resilience duplica límites, retardos inyectados y abortos
+ * del cliente, conservando su relación (p. ej. abortar antes de que termine un retardo).
+ */
+const TIME_SCALE = (() => {
+  const v = Number(process.env.RES_TIME_SCALE ?? 1);
+  if (!Number.isFinite(v) || v < 1 || v > 10) throw new Error(`RES_TIME_SCALE debe estar entre 1 y 10 (recibido: ${process.env.RES_TIME_SCALE})`);
+  return v;
+})();
+const scaled = ms => Math.round(ms * TIME_SCALE);
+
 async function startResStack({ inventoryProxy = true, withGateway = false, bookingProxy = false } = {}) {
   const s = { inventory: null, inventoryProxy: null, booking: null, bookingProxy: null, gateway: null };
   const ports = {};
@@ -108,4 +120,4 @@ const AVAILABILITY = /^\/rooms\/[^/]+\/availability$/;
 const RESERVE = /^\/rooms\/[^/]+\/reserve$/;
 const order = roomId => ({ customerName: "QA Resiliencia", roomId, nights: 2 });
 
-module.exports = { startResStack, timedRequest, waitUntil, bookingsCount, roomAvailable, AVAILABILITY, RESERVE, order };
+module.exports = { startResStack, timedRequest, waitUntil, bookingsCount, roomAvailable, AVAILABILITY, RESERVE, order, scaled, TIME_SCALE };

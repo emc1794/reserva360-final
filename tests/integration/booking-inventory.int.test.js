@@ -208,3 +208,24 @@ test("INT-06 doble intento concurrente sobre R102: exactamente 1x201 y 4x409", a
   t.diagnostic(`POST reserve observados: ${reserves.length} de ${N}; statuses=${reserves.map(c => c.status).join(",")} ` +
     `(los 409 que no llegan a reserve los genera Booking tras availability=false; los que llegan los reenvía desde Inventory)`);
 });
+
+// FR-02 (FINAL-REPORT A-12). Booking no usa GET /rooms/:id; el único consumidor real es el gateway
+// (GET /api/inventory/rooms/:id, README), así que se prueba la integración Gateway -> Inventory.
+test("INT-10 detalle de habitación vía gateway: 200 con la habitación y 404 ROOM_NOT_FOUND si no existe", async t => {
+  const stack = await freshStack(t, { withSpy: false, withGateway: true });
+
+  const found = await http(`${stack.gateway.url}/api/inventory/rooms/R101`);
+  assert.equal(found.status, 200, `body=${found.text}`);
+  assert.match(found.contentType, /application\/json/);
+  assert.deepEqual(Object.keys(found.body), ["data"]);
+  const room = found.body.data;
+  assert.equal(room.id, "R101");
+  assert.equal(room.name, "Suite Andina");
+  assert.equal(typeof room.type, "string");
+  assert.equal(typeof room.pricePerNight, "number");
+  assert.equal(typeof room.capacity, "number");
+  assert.equal(room.available, true);
+
+  const missing = await http(`${stack.gateway.url}/api/inventory/rooms/R999`);
+  assertErrorModel(missing, 404, "ROOM_NOT_FOUND");
+});

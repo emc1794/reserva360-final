@@ -20,7 +20,8 @@
     "perf:load": "node performance/run-local.js load",
     "perf:stress": "node performance/run-local.js stress",
     "perf:spike": "node performance/run-local.js spike",
-    "perf:soak": "node performance/run-local.js soak"
+    "perf:soak": "node performance/run-local.js soak",
+    "perf:booking-full": "node performance/booking-full-latency.js"
   },
   "engines": {
     "node": ">=20"

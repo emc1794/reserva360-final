@@ -9,7 +9,7 @@
 const { test, before } = require("node:test");
 const assert = require("node:assert/strict");
 const { assertSupportedNode } = require("../support/service-harness");
-const { startResStack, timedRequest, bookingsCount, order } = require("./support/res-stack");
+const { startResStack, timedRequest, bookingsCount, order, scaled } = require("./support/res-stack");
 
 before(() => assertSupportedNode());
 
@@ -28,11 +28,11 @@ test("RES-04a Inventory cae y se recupera: 503 rápido durante la caída y 201 t
   t.diagnostic(`durante la caída: ${down.status} en ${down.elapsedMs.toFixed(0)} ms`);
   assert.equal(down.status, 503);
   assert.equal(down.body.error.code, "INVENTORY_SERVICE_UNAVAILABLE");
-  assert.ok(down.elapsedMs < 1000, "conexión rechazada => fallo rápido");
+  assert.ok(down.elapsedMs < scaled(1000), "conexión rechazada => fallo rápido");
   assert.equal(await bookingsCount(s), 0);
 
   // /health de Booking sigue en UP: no refleja la dependencia (no prueba que el flujo de negocio funcione).
-  const health = await timedRequest(`${s.booking.url}/health`, { timeoutMs: 1000 });
+  const health = await timedRequest(`${s.booking.url}/health`, { timeoutMs: scaled(1000) });
   t.diagnostic(`/health de Booking con Inventory caído: ${health.status} ${health.text}`);
   assert.equal(health.status, 200);
 
@@ -55,7 +55,7 @@ test("RES-04b Booking cae detrás del gateway: 503 UPSTREAM_UNAVAILABLE y recupe
   for (const r of [list, create]) {
     assert.equal(r.status, 503);
     assert.equal(r.body.error.code, "UPSTREAM_UNAVAILABLE");
-    assert.ok(r.elapsedMs < 1000);
+    assert.ok(r.elapsedMs < scaled(1000));
   }
   // La habitación no se bloqueó: la petición no llegó a Booking.
   const room = await timedRequest(`${s.gateway.url}/api/inventory/rooms/R101`);

@@ -406,6 +406,12 @@ Decisión del usuario: los defectos reales **no se corrigen** en la app; cada un
 
 Las pruebas de known defects cuentan en las métricas (§9) en una categoría propia y aparecen en el informe final con su ID.
 
+**Verificación de los known defects (FINAL-REPORT A-06).** `test.fail()` de Playwright acepta *cualquier* fallo y `{ todo }` de `node:test` no cambia el exit code ante ningún fallo, así que un KD podría "fallar como se espera" por un motivo ajeno (p. ej. la pila no arranca). Mitigación acordada, sin tocar las herramientas:
+1. **Precondiciones afirmadas dentro de cada KD antes de la aserción del defecto** (p. ej. SEC-02 comprueba que R101 está disponible antes de llamar al gateway; D-18 comprueba el 201 del otro cliente y el mensaje de error).
+2. **Diagnóstico del comportamiento observado** en cada KD (`t.diagnostic()` en `node:test`, mensaje de la aserción en Playwright), visible en los logs que el pipeline publica como artifacts.
+3. **Revisión en cada entrega:** confirmar en los logs (`ci-logs/`, `08-review/`) que cada KD falla en la aserción de su defecto. Comando local: `node --test --test-reporter=tap tests/integration/ tests/resilience/ | grep -A3 "# TODO"` y `npx playwright test tests/ui/known-defects.spec.js --reporter=json`, revisando el campo `error.message`.
+4. **Cuando un defecto se corrija:** en Playwright la prueba pasa a "unexpectedly passed" (rojo, avisa sola); en `node:test` un `todo` que pasa no avisa, por lo que la revisión del punto 3 debe buscar KD que ya no fallan y retirarles la marca.
+
 ### 8.4 Severidad de defectos
 
 | Severidad | Definición | Ejemplos en Reserva360 | Bloquea merge |

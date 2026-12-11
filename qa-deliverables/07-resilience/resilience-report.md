@@ -240,3 +240,9 @@ INT_SRC_DIR=/ruta/a/copia/src node --test --test-reporter=spec tests/resilience/
 - No se cubre la UI ante fallos (mensaje "Servicio no disponible"); queda para la suite Playwright.
 - Backoff/jitter y circuit breaker no se pueden probar porque no existen; solo se documenta su ausencia (contadores de llamadas) y el diseño propuesto.
 - Un `/health` en UP no prueba que los flujos de negocio funcionen (RES-04a/b lo muestran con dependencias caídas).
+
+## Anexo (2026-12-10) — Cotas de tiempo configurables (hallazgo A-07)
+
+`tests/resilience/support/res-stack.js` exporta `scaled(ms)`, que multiplica por `RES_TIME_SCALE` (por defecto 1; rango válido 1–10; fuera de rango la suite falla con un error explícito). Se escalan los límites de "fallo rápido" (`< 1000 ms`), el límite del cliente ante cuelgues (2000 ms), los timeouts de health y de peticiones pendientes, y en RES-06b **tanto** el retardo inyectado (800 ms) **como** el aborto del cliente (400 ms), para conservar su relación. La cota inferior de RES-01 (`>= 600 ms`) no se escala: un runner lento solo la hace más holgada.
+
+Verificado: `npm run test:resilience` → 16 tests, 12 pass, 4 todo (7,2 s); `RES_TIME_SCALE=2 npm run test:resilience` → mismo resultado (11,2 s); `RES_TIME_SCALE=0` → error de configuración. En CI se mantiene el valor por defecto; si aparecen falsos rojos por tiempos, basta con añadir `RES_TIME_SCALE: "2"` al `env` del job `resilience`.

@@ -42,7 +42,7 @@ defaults:
 env:
   # Node fijado a la versión con la que se validaron todas las suites en local (20.6.0).
   # Justificación y ruta de actualización en cicd-report.md §3.
-  NODE_VERSION: "20.6.0"
+  NODE_VERSION: "20.6.0"  # mantener igual que .nvmrc
   K6_VERSION: "2.4.0"
   # Desactiva la telemetría de Pact (contract-config.js ya lo hace por defecto; se deja explícito).
   PACT_DO_NOT_TRACK: "true"
@@ -343,7 +343,9 @@ jobs:
   perf-extended:
     # load en cada push a main; load/stress/spike/soak bajo demanda (workflow_dispatch). Nunca en PR.
     name: Rendimiento extendido (k6)
-    needs: perf-smoke
+    # Depende también de quality-gates: si falla cualquier gate (p. ej. G8) no se gastan ~7,5 min de load.
+    # Sin always() en el if, GitHub lo omite cuando alguna de sus needs no termina en success.
+    needs: [perf-smoke, quality-gates]
     if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.perf_scenario != 'none')
     runs-on: ubuntu-24.04
     timeout-minutes: 40

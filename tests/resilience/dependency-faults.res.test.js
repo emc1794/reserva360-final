@@ -11,9 +11,9 @@
 const { test, before } = require("node:test");
 const assert = require("node:assert/strict");
 const { assertSupportedNode } = require("../support/service-harness");
-const { startResStack, timedRequest, waitUntil, bookingsCount, roomAvailable, AVAILABILITY, RESERVE, order } = require("./support/res-stack");
+const { startResStack, timedRequest, waitUntil, bookingsCount, roomAvailable, AVAILABILITY, RESERVE, order, scaled } = require("./support/res-stack");
 
-const HANG_CLIENT_BOUND_MS = 2000; // límite del cliente de prueba para cuelgues
+const HANG_CLIENT_BOUND_MS = scaled(2000); // límite del cliente de prueba para cuelgues
 
 before(() => assertSupportedNode());
 
@@ -70,11 +70,11 @@ test("RES-02b Inventory colgado: Booking sigue vivo, no crea reservas ni bloquea
   s.inventoryProxy.setRules([{ method: "GET", path: AVAILABILITY, fault: { type: "hang" } }]);
 
   // Petición que quedará colgada (límite holgado pero finito: nunca cuelga la suite).
-  const pending = timedRequest(`${s.booking.url}/bookings`, { method: "POST", json: order("R101"), timeoutMs: 10000 });
+  const pending = timedRequest(`${s.booking.url}/bookings`, { method: "POST", json: order("R101"), timeoutMs: scaled(10000) });
   assert.ok(await waitUntil(() => s.inventoryProxy.hungCount() === 1), "la petición debería llegar al proxy y quedar colgada");
 
   // Durante el cuelgue: el proceso no está bloqueado (event loop libre) y no hay efectos.
-  const health = await timedRequest(`${s.booking.url}/health`, { timeoutMs: 1000 });
+  const health = await timedRequest(`${s.booking.url}/health`, { timeoutMs: scaled(1000) });
   assert.equal(health.status, 200);
   assert.equal(health.body.status, "UP"); // nota: /health no refleja la dependencia colgada
   assert.equal(await bookingsCount(s), 0);
@@ -146,7 +146,7 @@ test("RES-03c conexión cortada en availability: 503 rápido, exactamente 1 inte
   t.diagnostic(`observado: ${res.status} en ${res.elapsedMs.toFixed(0)} ms; llamadas availability=${s.inventoryProxy.count("GET", AVAILABILITY)}`);
   assert.equal(res.status, 503);
   assert.equal(res.body.error.code, "INVENTORY_SERVICE_UNAVAILABLE");
-  assert.ok(res.elapsedMs < 1000, "el corte de conexión debe fallar rápido");
+  assert.ok(res.elapsedMs < scaled(1000), "el corte de conexión debe fallar rápido");
   assert.equal(s.inventoryProxy.count("GET", AVAILABILITY), 1, "Booking no reintenta");
   assert.equal(s.inventoryProxy.count("POST", RESERVE), 0);
   assert.equal(await bookingsCount(s), 0);

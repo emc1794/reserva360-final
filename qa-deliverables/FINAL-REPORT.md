@@ -350,3 +350,32 @@ Aplicadas por el orquestador a petición del usuario (todas las P2 y las P1 docu
 **Siguen abiertas (P3, opcionales):** prueba del 404 de `GET /rooms/:id` (FR-02, A-12); `.nvmrc` (A-17); cotas de tiempo configurables en resiliencia (A-07); `perf-extended` dependiente de `quality-gates` (A-14); medición estadística del camino 201 y soak (A-13); limitación del mecanismo de known defects (A-06, mitigada con la verificación manual de cada KD). Preguntas Q-04, Q-05, Q-07 y Q-08 se mantienen como supuestos declarados; Q-09 decidida de hecho (sin JUnit en `node:test`).
 
 **Valoración actualizada del orquestador:** con la evidencia DEL-08 completa y la documentación alineada, los huecos que motivaban "READY WITH GAPS" quedan cerrados. Lo pendiente es P3 opcional y la presentación (DEL-09).
+
+---
+
+## 11. Correcciones P3 aplicadas (2026-12-10/11)
+
+| Hallazgo | Corrección | Evidencia |
+|---|---|---|
+| A-12 FR-02 | **INT-10**: `GET /api/inventory/rooms/R101` → 200 `{data: Room}` con claves y tipos; R999 → 404 `ROOM_NOT_FOUND`. Integración Gateway → Inventory, que es el consumidor real de ese endpoint. Bloqueante (G2) | `tests/integration/booking-inventory.int.test.js`; `02-integration/integration-report.md` (anexo) |
+| A-17 / Q-06 | `.nvmrc` = `20.6.0`, alineado con `NODE_VERSION` del workflow | `.nvmrc`, `ci.yml:45`, README |
+| A-07 | Cotas de tiempo de resiliencia escalables con `RES_TIME_SCALE` (1–10, por defecto 1), conservando la relación retardo/aborto | `tests/resilience/support/res-stack.js`; probado con escala 1 y 2, y con un valor inválido |
+| A-14 | `perf-extended` con `needs: [perf-smoke, quality-gates]`: no se lanza el load si falla cualquier gate | `ci.yml`; actionlint 0 errores |
+| A-13 | **Soak ejecutado** (931,8 s, 6/6 thresholds, sin degradación: RSS +3 a +5 MB). **Camino 201 medido con validez estadística** sin modificar la app: 30 stacks frescos, n = 60, p95 49,3 ms < 1500 ms; distribución bimodal (frío ~41 ms / caliente ~9 ms) | `performance/results/soak/`, `performance/results/booking-full/`, `performance/booking-full-latency.js` (`npm run perf:booking-full`); `05-performance/performance-report.md` (anexo) |
+| A-06 | Procedimiento de verificación de known defects: precondiciones, diagnóstico, revisión en cada entrega y retirada de la marca cuando el defecto se corrija | `01-strategy/test-strategy.md` §8.3 |
+
+**Ejecución final (rama `main`, Node 20.6.0)**, logs en `08-review/post-p3/`:
+
+| Comando | Estado | Resultado |
+|---|---|---|
+| `npm run test:integration` | PASS | 23 tests: 19 pass, 0 fail, 4 KD |
+| `npm run test:contract` | PASS | consumer 5/5, provider 1/1; `pacts/` sin cambios |
+| `npm run test:resilience` | PASS | 16 tests: 12 pass, 0 fail, 4 KD |
+| `npm run test:ui` | PASS | 14 passed (SEC-01 y D-18 como fallo esperado) |
+| `npm run perf:soak` | PASS | k6 exit 0, 6/6 thresholds |
+| `npm run perf:booking-full` | PASS | n = 60, p95 49,3 ms |
+| actionlint 1.7.12 | PASS | 0 errores |
+
+**No ejecutado en GitHub todavía:** los cambios de `ci.yml` (`perf-extended`) e INT-10 se validarán con el próximo push.
+
+**Lo único que no se resuelve:** Q-04, Q-05, Q-07 y Q-08 se mantienen como supuestos declarados; el despliegue sigue fuera de alcance; la presentación (DEL-09) es del equipo.

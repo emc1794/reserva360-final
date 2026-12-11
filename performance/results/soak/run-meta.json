@@ -1,0 +1,76 @@
+{
+  "scenario": "soak",
+  "startedAt": "2026-12-11T02:17:03.841Z",
+  "finishedAt": "2026-12-11T02:32:36.005Z",
+  "k6ExitCode": 0,
+  "k6ExitMeaning": "OK (todos los thresholds cumplidos)",
+  "baseUrl": "http://127.0.0.1:34945",
+  "ports": {
+    "gateway": 34945,
+    "inventory": 34277,
+    "booking": 45103
+  },
+  "servicesAliveAtEnd": {
+    "inventory": true,
+    "booking": true,
+    "gateway": true
+  },
+  "env": {
+    "node": "v20.6.0",
+    "k6": "k6 v2.4.0 (commit/dd9395906d, go1.26.11, linux/amd64)",
+    "os": "Linux 6.8.0-149-generic x64",
+    "cpuModel": "AMD Ryzen 5 5600X 6-Core Processor",
+    "cpuCores": 12,
+    "totalMemMb": 48080,
+    "overrides": {}
+  },
+  "resources": {
+    "enabled": true,
+    "sampleMs": 2000,
+    "samples": 465,
+    "host_cpu_pct": {
+      "avg": 4.3,
+      "max": 25.3
+    },
+    "inventory": {
+      "cpu_pct_of_one_core": {
+        "avg": 0.4,
+        "max": 1.5
+      },
+      "rss_mb": {
+        "avg": 59.6,
+        "max": 62
+      }
+    },
+    "booking": {
+      "cpu_pct_of_one_core": {
+        "avg": 0.3,
+        "max": 8.5
+      },
+      "rss_mb": {
+        "avg": 66.5,
+        "max": 71.3
+      }
+    },
+    "gateway": {
+      "cpu_pct_of_one_core": {
+        "avg": 8,
+        "max": 13
+      },
+      "rss_mb": {
+        "avg": 74.1,
+        "max": 77.2
+      }
+    },
+    "k6": {
+      "cpu_pct_of_one_core": {
+        "avg": 0.8,
+        "max": 2.5
+      },
+      "rss_mb": {
+        "avg": 52.2,
+        "max": 53.9
+      }
+    }
+  }
+}

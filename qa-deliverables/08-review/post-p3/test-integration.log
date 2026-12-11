@@ -1,0 +1,158 @@
+
+> reserva360-proyecto-final@1.0.0 test:integration
+> node --test --test-reporter=spec tests/integration/
+
+✔ INT-01 reserva exitosa: Booking consulta y reserva en Inventory y persiste la reserva (317.463259ms)
+✔ INT-02 habitación no disponible: 409 ROOM_UNAVAILABLE sin reservar ni crear booking (265.667128ms)
+✔ INT-03 habitación inexistente: 404 ROOM_NOT_FOUND reenviado desde Inventory, sin reserva (262.070031ms)
+▶ INT-04 datos inválidos: 400 VALIDATION_ERROR y 0 llamadas a Inventory
+  ✔ nights:0 (7.663319ms)
+  ✔ nights:31 (4.067674ms)
+  ✔ nights:2.5 (2.034664ms)
+  ✔ nights:"2" (string) (2.309071ms)
+  ✔ sin nights (1.966485ms)
+  ✔ customerName:"   " (1.888639ms)
+  ✔ customerName numérico (1.879832ms)
+  ✔ sin roomId (1.754326ms)
+  ✔ roomId numérico (1.913345ms)
+  ✔ body vacío {} (3.33297ms)
+▶ INT-04 datos inválidos: 400 VALIDATION_ERROR y 0 llamadas a Inventory (258.819297ms)
+
+▶ INT-05 Inventory no disponible: 503 INVENTORY_SERVICE_UNAVAILABLE y sin reservas
+  ✔ INT-05a INVENTORY_URL apunta a un puerto cerrado (140.159046ms)
+  ✔ INT-05b Inventory se detiene tras arrancar (Booking sigue vivo) (249.396192ms)
+▶ INT-05 Inventory no disponible: 503 INVENTORY_SERVICE_UNAVAILABLE y sin reservas (390.116535ms)
+
+✔ INT-06 doble intento concurrente sobre R102: exactamente 1x201 y 4x409 (281.742887ms)
+ℹ POST reserve observados: 5 de 5; statuses=200,409,409,409,409 (los 409 que no llegan a reserve los genera Booking tras availability=false; los que llegan los reenvía desde Inventory)
+✔ INT-10 detalle de habitación vía gateway: 200 con la habitación y 404 ROOM_NOT_FOUND si no existe (365.382705ms)
+✖ INT-07 roomId vacío debe dar 400 VALIDATION_ERROR sin llamar a Inventory (243.595944ms) # KNOWN DEFECT D-02: observado 503 INVENTORY_SERVICE_UNAVAILABLE
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  503 !== 400
+  
+      at TestContext.<anonymous> (/home/erlan/Descargas/soe-mastria/modulo-7-qa/Reserva360/tests/integration/known-defects.int.test.js:37:12)
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      at async Test.run (node:internal/test_runner/test:582:9)
+      at async startSubtest (node:internal/test_runner/harness:207:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 503,
+    expected: 400,
+    operator: 'strictEqual'
+  }
+
+ℹ observado: 503 {"error":{"code":"INVENTORY_SERVICE_UNAVAILABLE","message":"No fue posible comunicarse con Inventario"}}; llamadas a Inventory: ["GET /rooms//availability"]
+✖ INT-08 JSON malformado debe dar 400 con el modelo de error {error:{code:VALIDATION_ERROR}} (241.033245ms) # KNOWN DEFECT D-03: observado 400 con página HTML de Express
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /application\/json/. Input:
+  
+  'text/html; charset=utf-8'
+  
+      at TestContext.<anonymous> (/home/erlan/Descargas/soe-mastria/modulo-7-qa/Reserva360/tests/integration/known-defects.int.test.js:60:12)
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      at async Test.run (node:internal/test_runner/test:582:9)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:326:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'text/html; charset=utf-8',
+    expected: /application\/json/,
+    operator: 'match'
+  }
+
+ℹ observado: 400 content-type=text/html; charset=utf-8 body[0..80]="<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error</tit"
+✖ INT-09 /api/health del gateway debe reflejar la caída de Inventory (361.931071ms) # KNOWN DEFECT D-07: observado 200 status UP con Inventory detenido
+  AssertionError [ERR_ASSERTION]: el health no debe ser UP con Inventory caído
+      at TestContext.<anonymous> (/home/erlan/Descargas/soe-mastria/modulo-7-qa/Reserva360/tests/integration/known-defects.int.test.js:81:12)
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      at async Test.run (node:internal/test_runner/test:582:9)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:326:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: true,
+    expected: false,
+    operator: 'strictEqual'
+  }
+
+ℹ observado /api/health: 200 {"service":"reserva360-gateway","status":"UP"}
+✖ SEC-02 el gateway público no debe permitir bloquear una habitación sin crear una reserva (393.489971ms) # KNOWN DEFECT D-13: observado POST /api/inventory/rooms/:id/reserve accesible vía gateway (200 HELD) sin reserva
+  AssertionError [ERR_ASSERTION]: el gateway no debería aceptar el reserve directo (status 200)
+      at TestContext.<anonymous> (/home/erlan/Descargas/soe-mastria/modulo-7-qa/Reserva360/tests/integration/known-defects.int.test.js:101:12)
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      at async Test.run (node:internal/test_runner/test:582:9)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:326:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '=='
+  }
+
+ℹ observado: reserve vía gateway → 200 {"roomId":"R101","reserved":true,"status":"HELD"}; R101 available=false; reservas=0
+ℹ tests 23
+ℹ suites 0
+ℹ pass 19
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 4
+ℹ duration_ms 2183.161405
+
+✖ failing tests:
+
+✖ INT-07 roomId vacío debe dar 400 VALIDATION_ERROR sin llamar a Inventory (243.595944ms) # KNOWN DEFECT D-02: observado 503 INVENTORY_SERVICE_UNAVAILABLE
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  503 !== 400
+  
+      at TestContext.<anonymous> (/home/erlan/Descargas/soe-mastria/modulo-7-qa/Reserva360/tests/integration/known-defects.int.test.js:37:12)
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      at async Test.run (node:internal/test_runner/test:582:9)
+      at async startSubtest (node:internal/test_runner/harness:207:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 503,
+    expected: 400,
+    operator: 'strictEqual'
+  }
+
+✖ INT-08 JSON malformado debe dar 400 con el modelo de error {error:{code:VALIDATION_ERROR}} (241.033245ms) # KNOWN DEFECT D-03: observado 400 con página HTML de Express
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /application\/json/. Input:
+  
+  'text/html; charset=utf-8'
+  
+      at TestContext.<anonymous> (/home/erlan/Descargas/soe-mastria/modulo-7-qa/Reserva360/tests/integration/known-defects.int.test.js:60:12)
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      at async Test.run (node:internal/test_runner/test:582:9)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:326:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'text/html; charset=utf-8',
+    expected: /application\/json/,
+    operator: 'match'
+  }
+
+✖ INT-09 /api/health del gateway debe reflejar la caída de Inventory (361.931071ms) # KNOWN DEFECT D-07: observado 200 status UP con Inventory detenido
+  AssertionError [ERR_ASSERTION]: el health no debe ser UP con Inventory caído
+      at TestContext.<anonymous> (/home/erlan/Descargas/soe-mastria/modulo-7-qa/Reserva360/tests/integration/known-defects.int.test.js:81:12)
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      at async Test.run (node:internal/test_runner/test:582:9)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:326:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: true,
+    expected: false,
+    operator: 'strictEqual'
+  }
+
+✖ SEC-02 el gateway público no debe permitir bloquear una habitación sin crear una reserva (393.489971ms) # KNOWN DEFECT D-13: observado POST /api/inventory/rooms/:id/reserve accesible vía gateway (200 HELD) sin reserva
+  AssertionError [ERR_ASSERTION]: el gateway no debería aceptar el reserve directo (status 200)
+      at TestContext.<anonymous> (/home/erlan/Descargas/soe-mastria/modulo-7-qa/Reserva360/tests/integration/known-defects.int.test.js:101:12)
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      at async Test.run (node:internal/test_runner/test:582:9)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:326:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '=='
+  }
